@@ -33,10 +33,18 @@ def _mesh_object(name, mesh, origin):
     return bpy.data.objects.new(name, me)
 
 
+def set_weights(obj, weights):
+    """Store each vertex's share of the moving part in the 'apx_part' group."""
+    group = obj.vertex_groups.get("apx_part") or obj.vertex_groups.new(name="apx_part")
+    rounded = np.round(np.clip(weights, 0.0, 1.0), 2)
+    for value in np.unique(rounded):
+        group.add(np.flatnonzero(rounded == value).tolist(), float(value), "REPLACE")
+
+
 def _origin_for(asset, mesh):
     if mesh.wheel and mesh.wheel in asset.wheels:
         return np.array(asset.wheels[mesh.wheel].center)
-    if mesh.movable and mesh.movable in asset.movables:
+    if mesh.movable and mesh.movable in asset.movables and mesh.weights is None:
         return np.array(asset.movables[mesh.movable].pivot)
     if len(mesh.positions):
         return (mesh.positions.min(0) + mesh.positions.max(0)) / 2
@@ -73,6 +81,8 @@ def build(asset, context, progress=None):
         obj["apx_wheel"] = mesh.wheel
         obj["apx_movable"] = mesh.movable
         obj["apx_source"] = mesh.node_path[-200:]
+        if mesh.weights is not None and mesh.movable:
+            set_weights(obj, mesh.weights)
         obj["apx_lit"] = 0.0
         obj["apx_heat"] = 0.0
         vscene.child_collection(root, vscene.SUBCOLLECTIONS.get(mesh.role, "Geometry/Body"), vid).objects.link(obj)
@@ -102,5 +112,9 @@ def build(asset, context, progress=None):
         "max_steer": asset.max_steer,
         "bounds": [list(map(float, lo)), list(map(float, hi))],
         "report": asset.diagnostics.lines(),
+        "anchors": {k: [float(x) for x in v] for k, v in asset.anchors.items()},
+        "transmission": asset.transmission,
+        "engine": asset.engine,
+        "rig_version": 2,
     })
     return root

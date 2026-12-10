@@ -15,7 +15,8 @@ import numpy as np
 
 from ...core.vehicle import MaterialSpec, MeshData, MovablePart, VehicleAsset, WheelDef
 from .. import common
-from . import archive, carbin, material as fhmat, modelbin
+from . import archive, carbin, interior, modelbin
+from . import material as fhmat
 from .bundle import FormatError
 
 WHEEL_CODE = {"LF": "FL", "RF": "FR", "LR": "RL", "RR": "RR"}
@@ -416,7 +417,7 @@ def _add_model(loader, model, matrix, name, part, role=None, wheel="", weights=N
         leaf = name.replace("\\", "/").split("/")[-1].rsplit(".", 1)[0]
         asset.meshes.append(MeshData(f"{leaf}.{sub.name}", positions, triangles, key,
                                      normals=normals, uvs=uvs, role=mrole, wheel=mwheel,
-                                     movable=movable, node_path=name))
+                                     movable=movable, node_path=name, bone=bone_name))
 
 
 def _arch_radius(meshes, hub):
@@ -631,3 +632,4 @@ def _load(loader, tyre, override):
                                if n.startswith("boneExhaust")]
     if not asset.exhaust_locations:
         diag.warn("no exhaust bones; a default emitter is placed at the rear")
+    interior.apply(asset, bones, shift, interior.read_metadata(loader.media, car_id))

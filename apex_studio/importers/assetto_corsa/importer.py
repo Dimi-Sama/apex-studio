@@ -8,7 +8,7 @@ import numpy as np
 
 from ...core.vehicle import MaterialSpec, MeshData, MovablePart, VehicleAsset, WheelDef
 from .. import common
-from . import ac_data, kn5
+from . import ac_data, interior, kn5
 
 WHEEL_CODE = {"LF": "FL", "RF": "FR", "LR": "RL", "RR": "RR"}
 # KN5 (Y up, +Z forward, +X left) -> vehicle space (Z up, -Y forward, +X left)
@@ -279,6 +279,7 @@ def load(car_dir, skin="", lod=0, include_collision=False):
         diag.info[f"Skipped ({reason})"] = n
 
     _finalise(asset, model, car_dir)
+    interior.apply(asset, model, car_dir)
 
     if include_collision and (car_dir / "collider.kn5").is_file():
         try:

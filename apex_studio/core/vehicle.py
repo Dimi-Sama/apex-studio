@@ -20,7 +20,7 @@ CATEGORIES = (
 ROLES = (
     "body", "interior", "glass", "light", "tyre", "rim", "disc", "caliper", "hub",
     "steering_wheel", "door", "hood", "trunk", "spoiler", "window", "wiper", "pedal",
-    "shifter", "suspension", "exhaust", "collision", "other",
+    "shifter", "suspension", "exhaust", "collision", "handbrake", "other",
 )
 
 LIGHT_GROUPS = ("head", "high", "tail", "brake", "reverse", "indicator_l",
@@ -71,6 +71,8 @@ class MeshData:
     node_path: str = ""              # source hierarchy, for diagnostics
     confidence: float = 1.0
     visible: bool = True
+    bone: str = ""                   # source skeleton bone, when the game has one
+    weights: np.ndarray | None = None  # per vertex share of the movable (None = rigid)
 
 
 @dataclass
@@ -92,6 +94,10 @@ class MovablePart:
     open_angle: float = 0.0   # radians at control value 1.0
     confidence: float = 1.0
     source: str = ""
+    kind: str = "hinge"       # hinge | slide | pedal | lever
+    travel: float = 0.0       # slide: metres at 1.0; lever: pivot to knob length
+    direction: tuple = (0.0, 0.0, -1.0)  # slide direction, vehicle space
+    parent: str = ""          # movable this one rides on (a window on its door)
 
 
 @dataclass
@@ -137,6 +143,9 @@ class VehicleAsset:
     steering_ratio: float = 14.0
     max_steer: float = 0.611          # road-wheel radians
     diagnostics: Diagnostics = field(default_factory=Diagnostics)
+    anchors: dict = field(default_factory=dict)       # driver contact points, vehicle space
+    transmission: dict = field(default_factory=dict)  # type, gears, source
+    engine: dict = field(default_factory=dict)        # layout, aspiration, source
 
     def capabilities(self):
         caps = {f"wheel_{k}" for k in self.wheels}

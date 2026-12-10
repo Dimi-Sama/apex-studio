@@ -87,6 +87,11 @@ def solve(context, col, start, end, ground=None, auto_steer=True, **overrides):
         keys.write(rig, keys.channel_path(name), frames, values)
     rig.update_tag()
     context.scene.frame_set(context.scene.frame_current)
+    if "gear_res" in rig:  # shifts, clutch, rpm and lever follow the motion
+        from . import sync
+
+        sync.generate(context, col, start, end, getattr(col.apex, "shift_style", "SPORT") if
+                      hasattr(col, "apex") else "SPORT")
     return result
 
 
@@ -95,8 +100,13 @@ def clear(col):
     rig = vscene.rig_of(col)
     if rig is None:
         return 0
+    from . import sync
+
+    sync.clear(col)
     paths = {keys.channel_path(n) for n in SOLVED}
     count = keys.remove(rig, paths.__contains__)
+    if "auto_brake" in rig:
+        rig["auto_brake"] = 0.0
     for name in SOLVED:
         rig[name] = 1.0 if name == "gear_auto" else (900.0 if name == "rpm_auto" else 0.0)
     rig.update_tag()

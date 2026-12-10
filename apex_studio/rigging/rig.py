@@ -23,7 +23,7 @@ from mathutils import Matrix, Vector
 
 from ..core import scene as vscene
 from ..core.vehicle import WHEEL_KEYS
-from . import channels, widgets
+from . import channels, interior, widgets
 
 SUSPENSION_TRAVEL = 0.12
 SLIDER = 0.3
@@ -91,6 +91,7 @@ def remove(col):
             obj.parent_type = "OBJECT"
             obj.matrix_parent_inverse = Matrix()
         if obj.type == "MESH":
+            interior.unskin(obj)
             for path in ('["apx_lit"]', '["apx_heat"]'):
                 obj.driver_remove(path)
     if action:
@@ -132,6 +133,8 @@ class _Builder:
         self.vid = col["apx_id"]
         self.geo = geometry(self.data)
         self.specs = []  # (name, head, tail, parent, widget, size, color, hidden)
+        self.movables = []
+        self.interior = {}  # movable key -> bone its meshes follow
 
     def bone(self, name, head, parent="", widget="", size=1.0, color="DEFAULT", axis=None, length=0.15):
         head = Vector(head)
@@ -172,9 +175,8 @@ class _Builder:
                       "slider", (0.07, 0.07), color)
         self.bone("CTRL_Lights", (0, geo["front_y"] - 0.7, hi[2]), "CTRL_Body", "lamp", (0.12, 0.12), "THEME09")
 
-        self.movables = []
         for key, part in data.get("movables", {}).items():
-            if not vscene.objects(self.col, movable=key):
+            if not vscene.objects(self.col, movable=key) or interior.handles(key, part):
                 continue
             if key == "steering_wheel":
                 axis = Vector(part["axis"])
@@ -187,6 +189,7 @@ class _Builder:
                       axis=part["axis"], length=0.25)
             self.bone(f"MCH_{name}", part["pivot"], f"CTRL_{name}", axis=part["axis"], length=0.2)
             self.movables.append((key, name, part))
+        interior.layout(self)
 
     def armature(self):
         arm_data = bpy.data.armatures.new(f"APX_Rig.{self.vid}")
@@ -261,6 +264,7 @@ class _Builder:
         lock("CTRL_Lights")
         for _key, name, _part in self.movables:
             lock(f"CTRL_{name}", rot=(True, False, True))
+        interior.constrain(self, rig, lock, limit)
 
     def drive(self, rig):
         data, geo = self.data, self.geo
@@ -297,6 +301,7 @@ class _Builder:
                                                  description=f"Open the {key.replace('_', ' ')}")
             _driver(bones[f"MCH_{name}"], "rotation_euler", f"o*{part['open_angle']:.4f}", rig,
                     props=[("o", channel)], index=1)
+        interior.drive(self, rig, _driver)
 
     def drift_bone(self, rig):
         """The drift channel adds to whatever the artist does with CTRL_Drift."""
@@ -311,6 +316,8 @@ class _Builder:
                 return f"MCH_Spin_{wheel}" if role in ("tyre", "rim", "disc") else f"MCH_Steer_{wheel}"
             if movable == "steering_wheel" and "MCH_SteeringWheel" in rig.data.bones:
                 return "MCH_SteeringWheel"
+            if movable in self.interior:
+                return self.interior[movable]
             for key, name, _ in self.movables:
                 if movable == key:
                     return f"MCH_{name}"
@@ -319,6 +326,9 @@ class _Builder:
         for obj in vscene.objects(self.col):
             bone = rig.data.bones[target(obj)]
             world = obj.matrix_basis.copy() if obj.parent is None else obj.matrix_world.copy()
+            if "apx_part" in obj.vertex_groups and obj.get("apx_movable") in self.interior:
+                interior.skin(rig, obj, bone.name, world)
+                continue
             obj.parent = rig
             obj.parent_type = "BONE"
             obj.parent_bone = bone.name
@@ -330,16 +340,15 @@ class _Builder:
         """Drive each lamp mesh's emission from the light channels."""
         fps = self.context.scene.render.fps / self.context.scene.render.fps_base
         blink = f"(fmod(frame/{fps:.3f}*1.5,1.0)<0.5)"
-        brake = ("max(max(b,k),max(n,sl/{:.2f}))".format(SLIDER),
-                 [("b", "brake"), ("k", "lights_brake"), ("n", "brake_auto")], [("sl", "CTRL_Braking", "LOC_Z")])
+        brake = ("max(max(b,k),sl/{:.2f})".format(SLIDER),
+                 [("b", "brake_res"), ("k", "lights_brake")], [("sl", "CTRL_Braking", "LOC_Z")])
         rules = {
             "head": ("max(a,h)", [("a", "lights_head"), ("h", "lights_high")], []),
             "high": ("h", [("h", "lights_high")], []),
             "drl": ("max(a,h)", [("a", "lights_drl"), ("h", "lights_head")], []),
             "tail": (f"max(a*0.25,{brake[0]})", [("a", "lights_head"), *brake[1]], brake[2]),
             "brake": brake,
-            "reverse": ("max(a,1.0 if min(g,n)<-0.5 else 0.0)",
-                        [("a", "lights_reverse"), ("g", "gear"), ("n", "gear_auto")], []),
+            "reverse": ("max(a,1.0 if g<-0.5 else 0.0)", [("a", "lights_reverse"), ("g", "gear_res")], []),
             "fog": ("a", [("a", "lights_fog")], []),
             "indicator_l": (f"max(a,z)*{blink}", [("a", "lights_indicator_l"), ("z", "lights_hazard")], []),
             "indicator_r": (f"max(a,z)*{blink}", [("a", "lights_indicator_r"), ("z", "lights_hazard")], []),

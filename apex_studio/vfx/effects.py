@@ -8,7 +8,7 @@ import random
 import bpy
 from mathutils import Matrix, Vector
 
-from ..animation import keys
+from ..animation import keys, state, sync
 from ..core import scene as vscene
 from ..core.vehicle import WHEEL_KEYS
 from ..rigging import channels
@@ -84,10 +84,13 @@ def sample(context, col, start, end):
     rows = []
     names = ("smoke", "wheel_spin", "wheel_spin_front", "drift_angle", "handbrake", "brake", "brake_auto",
              "throttle", "rpm", "rpm_auto", "gear", "gear_auto", "speed", "exhaust_flame")
+    resolved = "brake_res" in rig
     for frame in range(start, end + 1):
         scene.frame_set(frame)
         row = {n: float(rig.get(n, 0.0)) for n in names}
         row["frame"] = frame
+        ev = rig.evaluated_get(context.evaluated_depsgraph_get())
+        row["braking"] = float(ev["brake_res"]) if resolved else max(row["brake"], row["brake_auto"])
         row["contact"] = {}
         for k in WHEEL_KEYS:
             bone = rig.pose.bones[f"MCH_Steer_{k}"]
@@ -115,7 +118,7 @@ def wheel_strength(rows, i, wheel, fps, cfg):
     if cfg["auto_brake"] and speed > 3.0:
         if rear and row["handbrake"] > 0.5:
             strength = max(strength, 0.8)
-        brake = max(row["brake"], row["brake_auto"])
+        brake = row["braking"]
         if brake > 0.9:
             strength = max(strength, 0.45)
     if cfg["auto_driving"] and speed > 3.0:  # dust, spray, gravel while rolling
@@ -353,31 +356,6 @@ def add_exhaust(col, position, name="APX_Exhaust"):
     return empty
 
 
-def flame_keys(rows, seed, fps):
-    """Deterministic backfires: throttle lift-off, upshifts and rev peaks."""
-    rng = random.Random(seed)
-    values = [0.0] * len(rows)
-
-    def burst(i, power):
-        length = max(2, int(fps * rng.uniform(0.08, 0.2)))
-        for k in range(length):
-            if i + k < len(values):
-                flicker = rng.uniform(0.45, 1.0)
-                values[i + k] = max(values[i + k], power * flicker * (1 - k / (length + 1)))
-
-    for i in range(1, len(rows)):
-        row, prev = rows[i], rows[i - 1]
-        gear, was = max(row["gear"], row["gear_auto"]), max(prev["gear"], prev["gear_auto"])
-        rpm = max(row["rpm"], row["rpm_auto"])
-        if prev["throttle"] - row["throttle"] > 0.35 and rpm > 2500:
-            burst(i, 1.0)
-            if rng.random() < 0.7:
-                burst(i + int(fps * rng.uniform(0.15, 0.35)), 0.7)
-        elif gear > was >= 1 and abs(row["speed"]) > 5:
-            burst(i, 0.75)
-    return values
-
-
 def build_flames(context, col, start=None, end=None, auto=True, length=0.55, radius=0.05, style="REALISTIC",
                  base=(0.12, 0.3, 1.0), tip=(1.0, 0.24, 0.02), light=True, seed=11, rows=None):
     rig = vscene.rig_of(col)
@@ -388,12 +366,15 @@ def build_flames(context, col, start=None, end=None, auto=True, length=0.55, rad
     channels.ensure(rig, "exhaust_flame_auto")
     keys.remove(rig, lambda p: p == '["exhaust_flame_auto"]')
     rig["exhaust_flame_auto"] = 0.0
+    col["apx_backfire_seed"] = seed
     if auto and start is not None:
-        rows = rows or sample(context, col, start, end)
-        fps = context.scene.render.fps / context.scene.render.fps_base
-        values = flame_keys(rows, seed, fps)
+        rig.update_tag()
+        context.scene.frame_set(context.scene.frame_current)
+        # the same events Sound Lab hears: one shared, deterministic timeline
+        vehicle = sync.sample_state(context, col, start, end, seed)
+        values = state.flame_track(vehicle.time, vehicle.backfires, vehicle.fps, seed)
         if any(values):
-            keys.write(rig, keys.channel_path("exhaust_flame_auto"), [r["frame"] for r in rows], values,
+            keys.write(rig, keys.channel_path("exhaust_flame_auto"), vehicle.frames, values,
                        interpolation="CONSTANT")
     outer = _flame_material(f"APX_FlameOuter.{vid}", (1.0, 0.42, 0.05), tip, 2.6, style)
     inner = _flame_material(f"APX_FlameCore.{vid}", base, (0.35, 0.5, 1.0), 4.5, style)
@@ -493,7 +474,7 @@ def heat_curve(rows, fps, gain=1.0):
     """Discs heat with braking energy and cool exponentially."""
     heat, out = 0.0, []
     for row in rows:
-        brake = max(row["brake"], row["brake_auto"])
+        brake = row["braking"]
         heat += brake * min(abs(row["speed"]), 60.0) * 0.045 * gain / fps
         heat *= math.exp(-0.28 / fps)
         out.append(min(1.0, heat))

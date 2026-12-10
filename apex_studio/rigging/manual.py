@@ -1,18 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Manual correction of part detection, and reusable mapping presets."""
 import json
+from dataclasses import asdict
 
 import bpy
 import numpy as np
 from mathutils import Vector
 
 from ..core import scene as vscene
-from ..core.vehicle import LIGHT_GROUPS, WHEEL_KEYS
-from ..importers import common
+from ..core.vehicle import LIGHT_GROUPS, WHEEL_KEYS, MovablePart
+from ..importers import builder, common, parts
 from . import rig as rigging
 
 WHEEL_ROLES = ("tyre", "rim", "disc", "caliper", "hub")
-MOVABLE_KEYS = ("door_L", "door_R", "door_RL", "door_RR", "hood", "trunk", "spoiler", "steering_wheel")
+MOVABLE_KEYS = ("door_L", "door_R", "door_RL", "door_RR", "hood", "trunk", "spoiler", "steering_wheel",
+                "window_FL", "window_FR", "window_RL", "window_RR", "pedal_throttle", "pedal_brake",
+                "pedal_clutch", "shifter", "handbrake", "popup_L", "popup_R")
+PART_ROLES = {"window": "window", "pedal": "pedal", "shifter": "shifter", "handbrake": "handbrake",
+              "popup": "light", "door": "door", "hood": "hood", "trunk": "trunk", "spoiler": "spoiler",
+              "steering": "steering_wheel"}
 
 
 def _unrigged(col, action):
@@ -58,12 +64,52 @@ def recalculate_wheel(col, key):
     return True
 
 
+def _bound_points(obj):
+    """World positions of the vertices that belong to the moving part."""
+    points = vscene.world_points(obj)
+    group = obj.vertex_groups.get("apx_part")
+    if group is None:
+        return points
+    keep = [v.index for v in obj.data.vertices
+            if any(g.group == group.index and g.weight > 0.5 for g in v.groups)]
+    return points[keep] if keep else points
+
+
+def _interior_part(col, key, members):
+    """Recompute a window, pedal, lever, handbrake or pop-up from its geometry."""
+    points = np.concatenate([_bound_points(o) for o in members])
+    lo, hi = points.min(0), points.max(0)
+    if key.startswith("window"):
+        door = {"FL": "door_L", "FR": "door_R", "RL": "door_RL", "RR": "door_RR"}[key[-2:]]
+        panel = vscene.objects(col, movable=door)
+        part = parts.window_part(key, points, _points(panel) if panel else None, door if panel else "")
+    elif key.startswith("pedal"):
+        part = parts.pedal_part(key, points, source="assigned by user", confidence=1.0)
+    elif key == "shifter":
+        knob = points[points[:, 2] > hi[2] - 0.04].mean(0)
+        part = parts.lever_part((knob[0], knob[1], hi[2] - 0.02), lo[2], "assigned by user", 1.0)
+        for obj in members:
+            if "apx_part" not in obj.vertex_groups:
+                builder.set_weights(obj, parts.lever_weights(vscene.world_points(obj), lo[2], hi[2] - 0.02))
+    elif key == "handbrake":
+        pivot = ((lo[0] + hi[0]) / 2, hi[1], lo[2])
+        part = MovablePart(key, tuple(map(float, pivot)), (1.0, 0.0, 0.0), parts.HANDBRAKE_ANGLE, 1.0,
+                           "assigned by user")
+    else:
+        pivot = ((lo[0] + hi[0]) / 2, hi[1], hi[2])
+        part = MovablePart(key, tuple(map(float, pivot)), (1.0, 0.0, 0.0), parts.POPUP_ANGLE, 1.0,
+                           "assigned by user")
+    return asdict(part)
+
+
 def recalculate_movable(col, key):
     members = vscene.objects(col, movable=key)
     data = vscene.get_data(col)
     movables = data.setdefault("movables", {})
     if not members:
         movables.pop(key, None)
+    elif key.split("_")[0] in ("window", "pedal", "shifter", "handbrake", "popup"):
+        movables[key] = _interior_part(col, key, members)
     else:
         points = _points(members)
         kind = "door" if key.startswith("door") else key
@@ -99,9 +145,13 @@ def assign(col, objects, role=None, wheel=None, movable=None):
                         obj["apx_role"] = "tyre"
                         _move_to_collection(col, obj, "tyre")
             if movable is not None:
+                if movable != obj.get("apx_movable", "") and "apx_part" in obj.vertex_groups:
+                    obj.vertex_groups.remove(obj.vertex_groups["apx_part"])
                 obj["apx_movable"] = movable
                 if movable:
                     obj["apx_wheel"] = ""
+                    obj["apx_role"] = PART_ROLES.get(movable.split("_")[0], obj.get("apx_role", "body"))
+                    _move_to_collection(col, obj, obj["apx_role"])
             touched_wheels.add(obj.get("apx_wheel", ""))
             touched_movables.add(obj.get("apx_movable", ""))
         for key in touched_wheels & set(WHEEL_KEYS):
@@ -111,6 +161,32 @@ def assign(col, objects, role=None, wheel=None, movable=None):
 
     _unrigged(col, apply)
     return len(objects)
+
+
+def bind_vertices(col, obj, indices, key):
+    """Make only some vertices of a mesh move with a part. The mesh is not cut:
+    the others stay with the body."""
+    if key not in MOVABLE_KEYS:
+        raise ValueError(f"Unknown part {key}")
+    if not len(indices):
+        raise ValueError("Select the vertices of the part in Edit Mode first.")
+    if obj.get("apx_id") != col["apx_id"]:
+        raise ValueError("That mesh does not belong to the active vehicle.")
+    if obj.get("apx_wheel"):
+        raise ValueError("That mesh belongs to a wheel.")
+
+    def apply():
+        previous = obj.get("apx_movable", "")
+        weights = np.zeros(len(obj.data.vertices))
+        weights[list(indices)] = 1.0
+        builder.set_weights(obj, weights)
+        obj["apx_movable"] = key
+        recalculate_movable(col, key)
+        if previous and previous != key:
+            recalculate_movable(col, previous)
+
+    _unrigged(col, apply)
+    return len(indices)
 
 
 def set_pivot(col, key, location, axis=None):
