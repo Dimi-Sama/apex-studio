@@ -1,7 +1,8 @@
 """A scene made by Apex Studio 0.2 must open unchanged and accept a driver.
 
     git worktree add /tmp/apx02 f00886c      # the 0.2.0 sources
-    blender -b --factory-startup --python-exit-code 1 --python tests/blender/migration_v02.py -- make /tmp/apx02 OUT.blend
+    blender -b --factory-startup --python-exit-code 1 \\
+        --python tests/blender/migration_v02.py -- make /tmp/apx02 OUT.blend
     blender -b --factory-startup --python-exit-code 1 --python tests/blender/migration_v02.py -- check OUT.blend
 
 Needs Assetto Corsa. OUT.blend holds game assets: never commit or share it.
