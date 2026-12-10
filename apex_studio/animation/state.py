@@ -90,10 +90,12 @@ def flame_track(times, events, fps, seed=11):
         if abs(times[first] - when) > 1.0 / fps:
             continue
         length = max(2, int(fps * rng.uniform(0.08, 0.2)))
+        level = power
         for k in range(length):
+            # flickers downwards only, so one event is seen (and heard) once
+            level = min(level, power * rng.uniform(0.7, 1.0) * (1 - k / (length + 1)))
             if first + k < len(values):
-                values[first + k] = max(values[first + k],
-                                        power * rng.uniform(0.45, 1.0) * (1 - k / (length + 1)))
+                values[first + k] = max(values[first + k], level)
     return values
 
 

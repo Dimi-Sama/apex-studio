@@ -62,12 +62,12 @@ def tyres(slips, speeds, rate, surface="ASPHALT", seed=5):
     noise = rng.standard_normal(n).astype(np.float32)
     amount = np.clip((slips - 1.2) / 8.0, 0, 1).astype(np.float32)
     amount = dsp.lowpass(amount, rate, 25).clip(0, 1)
-    scrub = dsp.bandpass(noise, rate, centre, width) * amount * 0.9
+    scrub = dsp.bandpass(noise, rate, centre, width) * amount * 0.5
     wobble = dsp.lowpass(rng.standard_normal(n).astype(np.float32), rate, 14) * 5
     freq = 780 + 260 * amount + wobble * 18
     phase = 2 * np.pi * np.cumsum(freq) / rate
     squeal = (np.sin(phase) + 0.45 * np.sin(2.01 * phase) + 0.2 * np.sin(3.02 * phase)).astype(np.float32)
-    squeal *= amount * np.sqrt(np.sqrt(amount)) * tone * 0.22 * (1 + 0.3 * np.clip(wobble, -1, 1))
+    squeal *= amount * np.sqrt(np.sqrt(amount)) * tone * 0.12 * (1 + 0.3 * np.clip(wobble, -1, 1))
     rolling = dsp.lowpass(noise, rate, 520) * np.clip(np.abs(speeds) / 45, 0, 1).astype(np.float32) * 0.35 * roll
     return (scrub + squeal + rolling).astype(np.float32)
 

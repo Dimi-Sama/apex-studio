@@ -368,11 +368,18 @@ def build_flames(context, col, start=None, end=None, auto=True, length=0.55, rad
     rig["exhaust_flame_auto"] = 0.0
     col["apx_backfire_seed"] = seed
     if auto and start is not None:
+        keys.remove(rig, {keys.channel_path("exhaust_flame_auto")}.__contains__)
+        rig["exhaust_flame_auto"] = 0.0
         rig.update_tag()
         context.scene.frame_set(context.scene.frame_current)
         # the same events Sound Lab hears: one shared, deterministic timeline
         vehicle = sync.sample_state(context, col, start, end, seed)
-        values = state.flame_track(vehicle.time, vehicle.backfires, vehicle.fps, seed)
+        _idle, redline = sync.engine_settings(col)
+        events = state.backfire_events(vehicle.time, vehicle.throttle, vehicle.rpm, vehicle.gear, vehicle.speed,
+                                       redline, seed)
+        if any(vehicle.flame):  # hand keyed flames stay; automatic ones fill in around them
+            events = [e for e in events if all(abs(e[0] - m[0]) > 0.2 for m in vehicle.backfires)]
+        values = state.flame_track(vehicle.time, events, vehicle.fps, seed)
         if any(values):
             keys.write(rig, keys.channel_path("exhaust_flame_auto"), vehicle.frames, values,
                        interpolation="CONSTANT")
