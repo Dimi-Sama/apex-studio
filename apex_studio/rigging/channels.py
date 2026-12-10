@@ -28,6 +28,8 @@ CHANNELS = {
     "susp_FR": (0.0, -0.2, 0.2, "DISTANCE", "Front right travel from ground contact"),
     "susp_RL": (0.0, -0.2, 0.2, "DISTANCE", "Rear left travel from ground contact"),
     "susp_RR": (0.0, -0.2, 0.2, "DISTANCE", "Rear right travel from ground contact"),
+    "exhaust_flame_auto": (0.0, 0.0, 1.0, "FACTOR", "Backfires generated from the animation"),
+    "brake_heat_auto": (0.0, 0.0, 1.0, "FACTOR", "Disc heat generated from braking"),
     "drift_angle": (0.0, -1.6, 1.6, "ANGLE", "Yaw of the car against its direction of travel"),
     "ride_height": (0.0, -0.2, 0.3, "DISTANCE", "Body height offset"),
     "pitch": (0.0, -0.4, 0.4, "ANGLE", "Body pitch, positive = nose up (squat)"),

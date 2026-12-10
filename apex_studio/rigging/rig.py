@@ -357,7 +357,8 @@ class _Builder:
                 obj["apx_light"] = group
                 _driver(obj, '["apx_lit"]', expression, rig, props=props, bones=bones)
             elif obj.get("apx_role") == "disc":
-                _driver(obj, '["apx_heat"]', "h", rig, props=[("h", "brake_heat")])
+                _driver(obj, '["apx_heat"]', "max(h,a)", rig,
+                        props=[("h", "brake_heat"), ("a", "brake_heat_auto")])
 
 
 def build(col, context):

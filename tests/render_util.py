@@ -22,7 +22,7 @@ def studio(samples=48):
         obj.location = loc
         obj.rotation_euler = Vector(loc).to_track_quat("Z", "Y").to_euler()
     me = bpy.data.meshes.new("floor")
-    me.from_pydata([(-30, -30, 0), (30, -30, 0), (30, 30, 0), (-30, 30, 0)], [], [(0, 1, 2, 3)])
+    me.from_pydata([(-300, -300, 0), (300, -300, 0), (300, 300, 0), (-300, 300, 0)], [], [(0, 1, 2, 3)])
     floor = bpy.data.objects.new("floor", me)
     scene.collection.objects.link(floor)
     mat = bpy.data.materials.new("floor")
@@ -31,6 +31,11 @@ def studio(samples=48):
     bsdf.inputs["Base Color"].default_value = (0.18, 0.18, 0.19, 1)
     bsdf.inputs["Roughness"].default_value = 0.35
     me.materials.append(mat)
+    sun = bpy.data.lights.new("sun", "SUN")
+    sun.energy = 2.2
+    obj = bpy.data.objects.new("sun", sun)
+    obj.rotation_euler = (0.75, 0.0, 0.7)
+    scene.collection.objects.link(obj)
     scene.render.engine = "BLENDER_EEVEE"
     scene.eevee.taa_render_samples = samples
     scene.render.resolution_x, scene.render.resolution_y = 960, 540
