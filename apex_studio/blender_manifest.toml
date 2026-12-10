@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+
+id = "apex_studio"
+version = "0.1.0"
+name = "Apex Studio"
+tagline = "Import, rig, animate and cel-shade cars from games you own"
+maintainer = "Apex Studio contributors"
+type = "add-on"
+blender_version_min = "4.5.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Import-Export", "Animation", "Rigging", "Material", "Render"]
+
+[permissions]
+files = "Read installed game files; save caches, recordings and reports"
+network = "Receive game telemetry over local UDP when you press Record"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "/.git/", "/*.zip", "*.pyc"]
