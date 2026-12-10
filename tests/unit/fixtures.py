@@ -13,7 +13,8 @@ def _s(text):
 
 
 def _box(cx, cy, cz, sx, sy, sz):
-    verts = [(cx + dx * sx / 2, cy + dy * sy / 2, cz + dz * sz / 2) for dx in (-1, 1) for dy in (-1, 1) for dz in (-1, 1)]
+    verts = [(cx + dx * sx / 2, cy + dy * sy / 2, cz + dz * sz / 2)
+             for dx in (-1, 1) for dy in (-1, 1) for dz in (-1, 1)]
     quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
     tris = [i for q in quads for i in (q[0], q[1], q[2], q[0], q[2], q[3])]
     return verts, tris

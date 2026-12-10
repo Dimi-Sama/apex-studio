@@ -1,0 +1,17 @@
+[project]
+name = "apex-studio"
+version = "0.1.0"
+description = "Automotive creation suite for Blender"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.11"
+dependencies = ["numpy"]  # bundled with Blender; only needed for tests outside it
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+exclude = ["apex_studio/importers/forza_horizon_6/param_names.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+# bpy property annotations look like type hints to linters
+ignore = ["F722", "F821", "E741", "B023", "B008", "B905"]

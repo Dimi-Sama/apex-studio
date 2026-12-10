@@ -143,7 +143,7 @@ class _Builder:
         data, geo = self.data, self.geo
         wheels = data["wheels"]
         lo, hi = data["bounds"]
-        length, width, height = hi[1] - lo[1], hi[0] - lo[0], hi[2] - lo[2]
+        length, width = hi[1] - lo[1], hi[0] - lo[0]
         mid_y = (geo["front_y"] + geo["rear_y"]) / 2
         axle = geo["axle_height"]
 
@@ -214,7 +214,7 @@ class _Builder:
         mechanism = arm_data.collections.new("Mechanism")
         mechanism.is_visible = False
         shapes = widgets.Library(self.context.scene)
-        for name, head, tail, parent, widget, size, color, hidden in self.specs:
+        for name, _head, _tail, _parent, widget, size, color, hidden in self.specs:
             bone = arm_data.bones[name]
             pb = rig.pose.bones[name]
             (mechanism if hidden else controls).assign(bone)
@@ -272,11 +272,11 @@ class _Builder:
         steer = f"clamp((s+a)*{max_steer:.4f}+c,{-max_steer:.4f},{max_steer:.4f})"
 
         _driver(bones["MCH_Body"], "location", "h", rig, props=[("h", "ride_height")], index=2)
-        _driver(bones["MCH_Body"], "rotation_euler", "-(p+a)", rig, props=[("p", "pitch"), ("a", "pitch_auto")], index=0)
+        _driver(bones["MCH_Body"], "rotation_euler", "-(p+a)", rig,
+                props=[("p", "pitch"), ("a", "pitch_auto")], index=0)
         _driver(bones["MCH_Body"], "rotation_euler", "-(r+a)", rig, props=[("r", "roll"), ("a", "roll_auto")], index=1)
 
         for key in WHEEL_KEYS:
-            w = data["wheels"][key]
             spin = "wheel_spin" if key[0] == "R" else "wheel_spin_front"
             _driver(bones[f"MCH_Spin_{key}"], "rotation_euler", f"(d+s)/r{key}", rig,
                     props=[("d", f"dist_{key}"), ("s", spin), (f"r{key}", f"radius_{key}")], index=0)
@@ -338,7 +338,8 @@ class _Builder:
             "drl": ("max(a,h)", [("a", "lights_drl"), ("h", "lights_head")], []),
             "tail": (f"max(a*0.25,{brake[0]})", [("a", "lights_head"), *brake[1]], brake[2]),
             "brake": brake,
-            "reverse": ("max(a,1.0 if min(g,n)<-0.5 else 0.0)", [("a", "lights_reverse"), ("g", "gear"), ("n", "gear_auto")], []),
+            "reverse": ("max(a,1.0 if min(g,n)<-0.5 else 0.0)",
+                        [("a", "lights_reverse"), ("g", "gear"), ("n", "gear_auto")], []),
             "fog": ("a", [("a", "lights_fog")], []),
             "indicator_l": (f"max(a,z)*{blink}", [("a", "lights_indicator_l"), ("z", "lights_hazard")], []),
             "indicator_r": (f"max(a,z)*{blink}", [("a", "lights_indicator_r"), ("z", "lights_hazard")], []),

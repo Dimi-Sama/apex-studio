@@ -300,7 +300,8 @@ def material(name, params, style, volumetric=False):
         for i, v in enumerate((0.35, -0.35, 0.87)):
             light.inputs[i].default_value = v
         ndl = g.vmath("DOT_PRODUCT", geo.outputs["Normal"], light.outputs[0])
-        lit = g.math("GREATER_THAN", g.math("ADD", ndl, g.math("MULTIPLY", g.math("SUBTRACT", noise(5.0), 0.5), 0.8)), 0.1)
+        wobble = g.math("MULTIPLY", g.math("SUBTRACT", noise(5.0), 0.5), 0.8)
+        lit = g.math("GREATER_THAN", g.math("ADD", ndl, wobble), 0.1)
         mix = g.add("ShaderNodeMix", data_type="RGBA")
         g.put(mix.inputs[0], lit)
         mix.inputs[6].default_value = (color[0] * 0.55, color[1] * 0.53, color[2] * 0.68, 1.0)

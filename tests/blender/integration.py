@@ -156,7 +156,6 @@ def _():
 def _():
     col = cars["a"]
     presets.clear_animation(col)
-    rig = vscene.rig_of(col)
     presets.apply(bpy.context, col, "DRIFT", 1)
     frame(60)
     before = [o.matrix_world.copy() for o in vscene.objects(col)]
@@ -264,8 +263,8 @@ def _():
     frame(100)
     assert abs(ra.pose.bones["CTRL_Master"].location.y - rb.pose.bones["CTRL_Master"].location.y) < 1e-5
     assert abs(rb.matrix_world.translation.x - ra.matrix_world.translation.x - 2.5) < 1e-5
-    mats = lambda c: {o.active_material for o in vscene.objects(c)}
-    assert not mats(col) & mats(twin)
+    used = [{o.active_material for o in vscene.objects(c)} for c in (col, twin)]
+    assert not used[0] & used[1]
     assert len(vscene.objects(twin)) == len(vscene.objects(col))
     presets.clear_animation(twin)
     frame(100)

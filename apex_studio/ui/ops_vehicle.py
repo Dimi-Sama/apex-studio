@@ -262,6 +262,7 @@ class APEX_OT_style(ApexOperator, bpy.types.Operator):
         self.report({"INFO"}, f"{settings.style.title()}: {count} material slots")
 
 
-CLASSES = (APEX_OT_duplicate, APEX_OT_rig, APEX_OT_unrig, APEX_OT_assign, APEX_OT_pivot, APEX_OT_hinge_axis, APEX_OT_exhaust,
-           APEX_OT_mapping_save, APEX_OT_mapping_load, APEX_OT_factory_paint, APEX_OT_restore_materials,
+CLASSES = (APEX_OT_duplicate, APEX_OT_rig, APEX_OT_unrig, APEX_OT_assign, APEX_OT_pivot, APEX_OT_hinge_axis,
+           APEX_OT_exhaust, APEX_OT_mapping_save,
+           APEX_OT_mapping_load, APEX_OT_factory_paint, APEX_OT_restore_materials,
            APEX_OT_repair_textures, APEX_OT_style)

@@ -161,7 +161,7 @@ def apply(context, col, name, start, speed=1.0, intensity=1.0, direction=1, dura
     x, y, z = master.location
     yaw = master.rotation_euler.z
     rows, xs, ys, zs, yaws, spin, travelled = [], [], [], [], [], [], rig["wheel_spin"]
-    for i, frame in enumerate(frames):
+    for i in range(len(frames)):
         t = i / fps
         row = func(t, t / seconds, p)
         if i:

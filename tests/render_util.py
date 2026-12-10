@@ -1,5 +1,4 @@
 """Minimal studio for visual checks (used by tests, not shipped)."""
-import math
 
 import bpy
 from mathutils import Vector
