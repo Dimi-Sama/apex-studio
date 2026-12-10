@@ -47,6 +47,17 @@ def pedal_part(key, points, pivot=None, source="geometry estimate", confidence=0
                        confidence, source, kind="pedal")
 
 
+def boot_weights(positions):
+    """The gaiter round a lever: its rim stays put, its mouth follows the stick."""
+    z = positions[:, 2]
+    height = np.clip((z - z.min()) / max(float(np.ptp(z)), 1e-6), 0, 1)
+    mouth = positions[z >= z.max() - 0.2 * np.ptp(z), :2].mean(0)
+    radius = np.hypot(*(positions[:, :2] - mouth).T)
+    inward = np.clip((radius.max() - radius) / max(0.75 * float(radius.max()), 1e-6), 0, 1)
+    t = np.minimum(height, inward)
+    return t * t * (3 - 2 * t)
+
+
 def lever_weights(positions, bottom, knob):
     """0 at the base rising to 1 well below the knob, so a gear boot bends."""
     top = bottom + max(0.04, (knob - bottom) * 0.6)
@@ -70,6 +81,20 @@ def is_side_glass(points):
     return size[0] < 0.75 * size[1]
 
 
+def _tuck(lowered, door_points, sill, side, cell=0.12, margin=0.03):
+    """How far the lowered glass would stick out of the door, per patch of door."""
+    outer = {}
+    for p in door_points:
+        key = (int(p[1] // cell), int(p[2] // cell))
+        outer[key] = max(outer.get(key, -np.inf), side * p[0])
+    worst = 0.0
+    for p in lowered[lowered[:, 2] < sill]:
+        limit = outer.get((int(p[1] // cell), int(p[2] // cell)))
+        if limit is not None:
+            worst = max(worst, side * p[0] - (limit - margin))
+    return float(min(worst, 0.09))
+
+
 def window_part(key, points, door_points, door_key):
     """A drop window: slides down in its own plane, no further than the door allows."""
     centre = points.mean(0)
@@ -84,6 +109,13 @@ def window_part(key, points, door_points, door_key):
         floor = float(np.percentile(door_points[:, 2], 1)) + 0.04
         room = max(0.0, (float(points[:, 2].min()) - floor) / max(0.2, -down[2]))
     travel = float(min(height * 0.97, room))
+    if door_points is not None and len(door_points) and travel > 0:
+        move = down * travel
+        tuck = _tuck(points + move, door_points, float(points[:, 2].min()), np.sign(centre[0]) or 1.0)
+        if tuck:  # lean inwards so the lowered glass stays behind the door skin
+            move = move + np.array([-(np.sign(centre[0]) or 1.0) * tuck, 0.0, 0.0])
+            travel = float(np.linalg.norm(move))
+            down = move / travel
     confidence = 0.9 if travel > height * 0.7 else 0.55
     return MovablePart(key, tuple(map(float, centre)), tuple(map(float, normal)), 0.0, confidence,
                        "side glass geometry", kind="slide", travel=travel, direction=tuple(map(float, down)),

@@ -10,6 +10,7 @@ from . import ac_data, ksanim
 
 LEVER_NAME = re.compile(r"gear_?knob|gear_?lever|gear_?stick|gear_?shift|shifter(?!_?pad)|"
                         r"^gear_?(leather|rubber|boot)", re.I)
+BOOT_NAME = re.compile(r"guaina|cuffia|gaiter|int_shift_base|(gear|shift)\w{0,8}(boot|rubber|leather)", re.I)
 PEDAL_NAME = re.compile(r"pedal|pedali|clutch_?p|brake_?p|throttle_?p|accelerator", re.I)
 
 
@@ -76,7 +77,15 @@ def _shifter(asset, nodes, anim):
     part = parts.lever_part((centre[0], centre[1], knob_z), bottom, source, confidence)
     for m in members:
         m.role, m.movable = "shifter", "shifter"
-        m.weights = parts.lever_weights(m.positions, bottom, knob_z)
+        boot = BOOT_NAME.search(f"{m.node_path.split('/')[-1]} {m.material}")
+        m.weights = parts.boot_weights(m.positions) if boot else parts.lever_weights(m.positions, bottom, knob_z)
+    for m in asset.meshes:
+        if m.movable or m.wheel or not BOOT_NAME.search(f"{m.node_path.split('/')[-1]} {m.material}"):
+            continue
+        near = np.hypot(*(m.positions.mean(0)[:2] - top[:2])) < 0.12
+        if near and np.ptp(m.positions, axis=0).max() < 0.3 and m.positions[:, 2].max() < knob_z:
+            m.role, m.movable = "shifter", "shifter"
+            m.weights = parts.boot_weights(m.positions)
     asset.movables["shifter"] = part
 
 

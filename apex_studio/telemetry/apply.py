@@ -82,6 +82,10 @@ def apply(context, col, data, start=1, trim_start=0.0, trim_end=0.0, speed=1.0, 
         if name in s:
             prop(name, channel(name, radius=0), TOLERANCE[name])
     prop("drift_angle", channel("drift_angle"), TOLERANCE["rotation"])
+    # recorded values win over anything generated from the motion
+    for name in ("throttle", "brake", "rpm", "gear"):
+        if name in s and f"override_{name}" in rig:
+            rig[f"override_{name}"] = 1.0
 
     for key in WHEEL_KEYS:
         radius = rig[f"radius_{key}"]

@@ -80,6 +80,22 @@ def inspect(bank):
     return classify(fsb5.list_samples(bank))
 
 
+def usable(bank):
+    """(True, "") when engine loops can be rebuilt from this bank, else why not."""
+    try:
+        found = inspect(bank)
+    except (OSError, fsb5.BankError) as exc:
+        return False, f"its bank cannot be read ({exc})"
+    for inside in (False, True):
+        group = [c for c in found.layers if c[3] == inside]
+        if len(group) >= 2:
+            codecs = sorted({c[0].codec for c in group} - {"PCM16", "PCMFLOAT", "PCM8"})
+            if codecs:
+                return False, "its bank uses compressed audio that is not decoded"
+            return True, ""
+    return False, "its sample names do not state engine speeds"
+
+
 def load(bank, rate, interior=False):
     """(layers, oneshots, report) ready for the renderer."""
     found = inspect(bank)

@@ -389,6 +389,22 @@ def _():
     assert len([o for o in col.all_objects if o.get("apx_anchor")]) == 3
 
 
+@check("recorded telemetry wins over generated values")
+def _():
+    from apex_studio.telemetry import apply as telemetry_apply
+
+    rig = vscene.rig_of(col)
+    sync.keys.remove(rig, {sync.keys.channel_path(n) for n in ("gear", "rpm", "throttle")}.__contains__)
+    rig["override_gear"] = rig["override_rpm"] = 0.0
+    sync.generate(bpy.context, col, 1, 48)
+    n = 20
+    samples = {"t": [i / 10 for i in range(n)], "speed": [10.0] * n, "gear": [4.0] * n, "rpm": [5150.0] * n,
+               "throttle": [0.33] * n}
+    telemetry_apply.apply(bpy.context, col, {"samples": samples, "missing": []}, start=1)
+    bpy.context.scene.frame_set(20)
+    assert rig["gear_res"] == 4.0 and abs(rig["rpm_res"] - 5150) < 1 and abs(rig["throttle_res"] - 0.33) < 0.01
+
+
 for name, status, detail in results:
     print(f"{status} {name}")
     if detail:

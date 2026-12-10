@@ -32,7 +32,8 @@ def default_profile(col, ac_cars_dir=""):
     engine = data.get("engine_settings", {})
     if data.get("source_game") == "AC" and ac_cars_dir:
         bank = ac.bank_of(Path(ac_cars_dir) / data.get("vehicle_id", ""))
-        if bank is not None:
+        ok, why = ac.usable(bank) if bank is not None else (False, "it has no sound bank")
+        if ok:
             out = profiles.Profile(
                 name=f"AC bank: {data.get('display_name', '')}", kind="ac", bank=str(bank),
                 turbo=data.get("engine", {}).get("aspiration") == "turbo",
@@ -41,6 +42,7 @@ def default_profile(col, ac_cars_dir=""):
                 out.transmission_sound = "SEQUENTIAL"
         else:
             out = fh6.profile(data)
+            out.notes = f"The car's own recordings are not used: {why}. {out.notes}"
     else:
         out = fh6.profile(data)
     out.idle = float(engine.get("idle", out.idle))
