@@ -126,8 +126,23 @@ class Texture:
         header = struct.pack("<4s7I44x", b"DDS ", 124, flags, h, w, pitch, 1, mips)
         header += struct.pack("<2I4s5I", 32, 0x4, b"DX10", 0, 0, 0, 0, 0)
         header += struct.pack("<5I", 0x1000 | (0x400008 if mips > 1 else 0), 0, 0, 0, 0)
-        header += struct.pack("<5I", self.dxgi, 3, 0, 1, 0)
-        return header + bytes(self.data[offset:])
+        payload, dxgi = bytes(self.data[offset:]), self.dxgi
+        if dxgi in (81, 84):  # BC4/BC5 SNORM, which Blender cannot read
+            payload, dxgi = snorm_to_unorm(payload), dxgi - 1
+        header += struct.pack("<5I", dxgi, 3, 0, 1, 0)
+        return header + payload
+
+
+def snorm_to_unorm(data):
+    """Rewrite signed BC4 blocks as unsigned: offsetting both endpoints keeps
+    their ordering, so the per-texel indices stay valid."""
+    out = bytearray(data[:len(data) // 8 * 8])
+    for start in (0, 1):  # the two endpoint bytes of each 8-byte block
+        out[start::8] = bytes(out[start::8]).translate(_FLIP_SIGN)
+    return bytes(out)
+
+
+_FLIP_SIGN = bytes(i ^ 0x80 for i in range(256))
 
 
 def parse_swatchbin(data):

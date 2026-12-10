@@ -19,6 +19,7 @@ def _unrigged(col, action):
     """Run `action` with the rig removed, then rebuild it with its animation.
     If the edit leaves the car unriggable the error says why and no rig is made."""
     saved = rigging.remove(col)
+    bpy.context.view_layer.update()  # unparented objects need fresh world matrices
     result = action()
     if saved:
         rigging.build(col, bpy.context, previous=saved)
