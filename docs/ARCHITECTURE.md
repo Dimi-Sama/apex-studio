@@ -42,3 +42,12 @@ CTRL_Master > CTRL_Drift > MCH_Drift
 Emission is sampled once into a point mesh (birth frame, origin, velocity).
 Geometry nodes evaluate each particle from the current frame, which makes
 scrubbing and out-of-order rendering exact.
+
+## 0.2
+* `importers/parts.py`, `*/interior.py`: find moving interior parts (no bpy).
+* `rigging/interior.py`: their bones and drivers, and the `*_res` channels.
+* `animation/{gearbox,drivetrain,state}.py`: pure shift, rpm and event logic;
+  `animation/sync.py` samples the rig into `VehicleState`.
+* `sound_lab/`: numpy-only rendering; `sound_lab/bake.py` is the only module
+  that touches `bpy`.
+* `core/upgrade.py`: 0.1 scene migration.

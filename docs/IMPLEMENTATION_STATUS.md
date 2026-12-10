@@ -1,4 +1,4 @@
-# Implementation status (0.1.0, 2026-12-10)
+# Implementation status (0.2.0, 2026-12-10)
 
 States: NOT_STARTED, IN_PROGRESS, IMPLEMENTED (no automated or recorded check),
 TESTED_SYNTHETIC, TESTED_REAL_ASSET, BLOCKED, FAILED.
@@ -16,7 +16,18 @@ tried by clicking in the Blender window.
 | Adopting other meshes | TESTED_SYNTHETIC | |
 | Realistic materials and controls | TESTED_REAL_ASSET | |
 | Automatic rig, manual fixes, mapping presets | TESTED_REAL_ASSET | manual fixes: synthetic |
-| Pedals, gear lever, windows, pop-up lights, custom hinges | NOT_STARTED | |
+| Gear lever, pedals, handbrake, windows, pop-ups | TESTED_REAL_ASSET | 16 cars, detection varies per car |
+| Gearbox layouts, shift generation, manual priority | TESTED_SYNTHETIC | seen on real cars |
+| Manual part assignment, pivot and travel | TESTED_SYNTHETIC | |
+| Driver attach points | TESTED_SYNTHETIC | |
+| Upgrade of 0.1 scenes | TESTED_REAL_ASSET | scene made by 0.1.0 |
+| AC bank reconstruction | TESTED_REAL_ASSET | numeric, not listened to |
+| FH6 game recordings | BLOCKED | encrypted |
+| FH6 effect banks (Vorbis) | NOT_STARTED | |
+| Procedural engines, turbo, tyres, transmission | TESTED_SYNTHETIC | not listened to |
+| Own recordings | TESTED_SYNTHETIC | WAV; OGG/FLAC path not run |
+| Perspectives, Doppler, cabin, stems, Sequencer | TESTED_SYNTHETIC | and real-car scenarios |
+| Paddles, sunroof, wipers, cluster, reverb | NOT_STARTED | |
 | Solver, paths, presets, bake, NLA | TESTED_SYNTHETIC | presets and path also on real cars |
 | Vehicle duplication, several vehicles | TESTED_SYNTHETIC | two real cars rendered together |
 | Style Lab and outlines | TESTED_REAL_ASSET | Eevee and one Cycles render |
@@ -35,17 +46,43 @@ tried by clicking in the Blender window.
 
 | Command | Result |
 |---|---|
-| `python3 -m unittest discover -s tests/unit -t .` | 28 passed |
-| `blender -b --factory-startup --python-exit-code 1 --python tests/blender/integration.py` | 15/15 passed |
-| `blender -b ... --python tests/blender/real_assets.py` | 13/13 cars clean |
+| `python3 -m unittest discover -s tests/unit -t .` | 69 passed |
+| `... tests/blender/integration.py` | 15/15 passed |
+| `... tests/blender/interior.py` | 20/20 passed |
+| `... tests/blender/migration.py -- OLD.blend` | OK |
+| `... tests/blender/real_assets.py` | 13/13 cars clean |
+| `... tests/blender/cars_v02.py -- OUT` | 16/16 cars rig and bake |
+| `... tests/blender/audio_scenarios.py -- OUT` | 6/6 numeric checks |
 | `uvx ruff check .` | passed |
-| `python3 tools/build.py` | package built and validated |
 
-"Clean" means: imports, validates, every image loads, rigs without errors, and
-runs a preset, particles, flames, style and restore. It does not mean every
-detail matches the game.
+## Interior and audio per car
 
-## Measured performance
+| Car | Side | Gearbox | Lever | Pedals | Windows | Handbrake | Pop-ups | Doors | Audio |
+|---|---|---|---|---|---|---|---|---|---|
+| AC `ks_mazda_miata` | LHD | manual 6 | yes | 0 | FL FR | yes | 1 | 2 | AC bank |
+| AC `ks_toyota_ae86_drift` | RHD | manual 6 | yes | 0 | FL FR | - | 2 | 2 | AC bank |
+| AC `bmw_m3_e30` | LHD | manual 6 | yes | 3 | FL FR | - | 0 | 2 | AC bank |
+| AC `bmw_m3_gt2` | LHD | sequential 6 | yes | 3 | FL FR | - | 0 | 2 | AC bank |
+| AC `ks_toyota_supra_mkiv` | RHD | manual 6 | yes | 0 | FL FR | - | 0 | 2 | AC bank |
+| AC `ks_maserati_quattroporte` | LHD | sequential 6 | no | 3 | FL FR | - | 0 | 2 | procedural |
+| AC `nohesi_bmw_m3_g80` | LHD | automatic 6 | yes | 0 | - | - | 0 | 0 | procedural |
+| AC `bksy_nissan_skyline_r34_vspec` | RHD | manual 6 | no | 0 | - | - | 0 | 0 | AC bank |
+| FH6 `MAZ_Miata_94` | LHD | manual 5 | yes | 3 | FL FR | yes | 2 | 2 | procedural |
+| FH6 `FER_F40_87` | LHD | manual 5 | yes | 2 | FL FR | - | 2 | 2 | procedural |
+| FH6 `AUD_RS6Avant_21` | LHD | sequential 6 | no | 3 | FL FR RL RR | - | 0 | 4 | procedural |
+| AC `ks_nissan_skyline_r34` | RHD | manual 6 | yes | 0 | FL FR | - | 0 | 2 | procedural |
+| AC `ks_porsche_panamera` | LHD | sequential 6 | no | 0 | FL FR | - | 0 | 2 | AC bank |
+| FH6 `JEE_Wrangler_12` | LHD | manual 6 | yes | 3 | FL FR | yes | 0 | 2 | procedural |
+| FH6 `TOY_SupraRZ_98` | RHD | manual 5 | yes | 3 | FL FR | - | 0 | 2 | procedural |
+| FH6 `LAM_Countach_88` | LHD | manual 5 | yes | 3 | FL FR | yes | 2 | 2 | procedural |
+
+## 0.2 performance
+Same machine. Procedural audio: 10 / 30 / 60 s in 0.19 / 0.80 / 1.55 s. AC bank
+bake with stems from a 4-car scene: 0.74 / 1.67 / 3.08 s. Four cars mixed, 10 s:
+3.0 s. Shift generation for 60 s: 0.9 s. Frame evaluation with four rigged cars:
+about 1200 fps headless (no drawing).
+
+## 0.1 import performance
 Ryzen 7 7800X3D, RTX 5080, Blender 5.3.1, background mode.
 
 | Game | Car | Meshes | Triangles | Parse s | Build s | Rig s | Style s | Smoke s | Flames s |

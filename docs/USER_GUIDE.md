@@ -149,3 +149,13 @@ influence and key reduction.
 * *Toon looks flat in Cycles:* use *Arrow* lighting.
 * **Diagnostics > Write Report** lists detection, import results and the last
   error.
+
+## Interior and gearbox
+Open **Interior and Gearbox**. Click a gear button to key a manual gear, or use
+*Generate Gear Changes* after animating the car. Windows have a slider each.
+See [INTERIOR_RIG.md](INTERIOR_RIG.md).
+
+## Sound
+Open **Sound Lab**, choose a source if *Best Available* is not what you want,
+set the listener, then *Preview 4 s* or *Bake Audio* (save the .blend first).
+See [SOUND_LAB.md](SOUND_LAB.md).

@@ -1,48 +1,54 @@
-# Known limitations (0.1.0)
+# Known limitations (0.2.0)
 
 ## Not validated
+* **No audio has been listened to.** Only numeric checks.
+* The panels were exercised in background mode (operators run) but **not clicked
+  through in the Blender window**.
 * **Telemetry has only been tested with synthetic packets.** No game was run.
   The FH6 packet layout comes from a third-party description.
-* **Windows** and **Blender 4.5 LTS / 5.0–5.2** are untested. Only Blender 5.3.1
+* **Windows** and **Blender 4.5 LTS / 5.0-5.2** are untested. Only Blender 5.3.1
   on Linux has been used.
-* The panels were exercised in background mode (operators run, draw code runs,
-  icon names checked) but **not clicked through in the Blender window**.
-* Viewport playback speed has not been measured.
+
+## Interior
+* Detection depends on how the car was modelled. In the 16 cars tested:
+  several AC cars have no separate pedal meshes (Miata, AE86, Supra, R34, G80);
+  FH6 F40 has no clutch pedal mesh; no lever was found on Quattroporte, the
+  modded R34, Panamera and RS 6; no windows on the modded R34 and G80. Use the
+  manual assignment tools.
+* Transmission type comes from tags or audio settings; the gear count is
+  estimated (6, or 5 for FH6 cars before 2000). Change it in the panel.
+* Boot deformation is a simple weighting; some boots show a small gap.
+* Lowered glass of some doors can show slightly through the lower skin.
+* Pedal travel, lever throw and window travel are estimates.
+* Paddles, sunroof, wipers and instrument needles are not animated.
+
+## Gear, rpm, load
+Estimated from motion. Not a drivetrain, clutch or tyre simulation. AC telemetry
+clutch is not recorded (its meaning in the packet is unconfirmed).
+
+## Sound
+* FH6 engine recordings are encrypted: FH6 cars always sound synthetic.
+* AC reconstruction guesses layers from names; banks without speeds in names or
+  with Vorbis audio fall back to synthesis. Interior recordings are used only
+  when a bank labels them.
+* Procedural voices are artificial and not specific to a car model.
+* One surface per bake; no echo, reverb, wind or rain; no occlusion by scenery.
+* Doppler ignores the movement of the sound within the car.
+* Audio must be baked again after changing the animation (*Check Audio* says so).
+* Loop points are edited in the profile file, not in the UI.
 
 ## Forza Horizon 6
-* Tyre radius and width are estimated from wheel arches and ride height;
-  expect errors of a few centimetres.
-* Only the stock configuration. No upgrade-part or tuning selection.
-* Factory paint only: game liveries and user designs are not applied.
-* Material channels are interpreted heuristically (RMAO as roughness, metallic,
-  occlusion). Some shaders will not match the game.
+* Tyre radius and width are estimated from wheel arches and ride height.
+* Stock configuration and factory paint only. Material channels are heuristic.
 * A game update can change formats; the importer then reports an error.
-* No thumbnails.
-* BMW E46 M3: no steering wheel is found (only the column), and one gauge
-  texture is reported missing.
+* BMW E46 M3: no steering wheel is found, one gauge texture is missing.
 
 ## Assetto Corsa
-* `data.acd` is never opened.
-* CSP extensions and `.ksanim` animations are not read.
-* Pop-up headlights, windows, wipers, pedals and gear levers are not rigged.
+* `data.acd` is never opened. CSP extensions are not read.
 * Cars without an exhaust mesh name get a default flame position.
 
-## Rig
-* Pedals, gear lever, windows, retractable lights and arbitrary extra hinges are
-  not supported (spec items).
-* Suspension is visual: no physical simulation, no linkage geometry.
-* Ground following uses one ray per wheel against one chosen mesh.
-
-## Style Lab
-* *Arrow* lighting has no cast shadows; *Scene Lights* is Eevee only.
-* Halftone is screen-space, so it slides over moving objects.
-* Outlines are geometry-based: they add render cost on heavy cars and can show
-  small artefacts on thin parts.
-
-## Effects
-* Smoke is not a fluid simulation and does not collide with objects.
-* No brake heat distortion.
-* Skid marks are flat strips at *Ground Height*; they do not drape over terrain.
-* Density settings apply to all selected wheels together.
-* Effects must be regenerated after the animation changes.
-* Flames are an artistic effect, not combustion physics.
+## Rig, style, effects
+* Suspension is visual only. Ground following uses one ray per wheel.
+* *Arrow* toon lighting has no cast shadows; halftone is screen-space.
+* Smoke is not a fluid simulation; skid marks are flat; effects must be
+  regenerated after the animation changes. Flames are artistic.

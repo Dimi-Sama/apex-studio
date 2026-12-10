@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN = (".kn5", ".modelbin", ".swatchbin", ".materialbin", ".carbin", ".dds", ".png", ".jpg", ".zip",
-             ".blend", ".acd", ".apxrec")
+             ".blend", ".acd", ".apxrec", ".wav", ".mp4", ".ogg", ".flac", ".bank")
 
 
 def main():

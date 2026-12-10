@@ -14,3 +14,5 @@ test_output/
 .venv/
 apex_studio/LICENSE.txt
 apex_studio/THIRD_PARTY_NOTICES.md
+*.wav
+*.mp4
