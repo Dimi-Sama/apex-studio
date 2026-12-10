@@ -52,6 +52,11 @@ def duplicate(context, col, offset=(2.5, 0.0, 0.0)):
     for key in col.apex.bl_rna.properties.keys():
         if key != "rna_type" and key in col.apex:
             root.apex[key] = col.apex[key]
+    for key in ("apx_sound", "apx_backfire_seed"):
+        if key in col:
+            root[key] = col[key]
+    if col.get("apx_anchors") or any(o.get("apx_anchor") for o in col.all_objects):
+        root["apx_anchors"] = 1
     context.view_layer.update()
 
     if source_rig is not None:

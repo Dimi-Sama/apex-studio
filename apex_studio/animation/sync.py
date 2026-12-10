@@ -53,6 +53,7 @@ def sample_rows(context, col, start, end):
     steer_rest = {k: rig.data.bones[f"MCH_Steer_{k}"].matrix_local.inverted() for k in WHEEL_KEYS}
     drift_rest = rig.data.bones["MCH_Drift"].matrix_local.inverted()
     current, rows = scene.frame_current, []
+    rig.update_tag()  # values set by scripts must reach the evaluated copy
     for frame in range(start, end + 1):
         scene.frame_set(frame)
         depsgraph = context.evaluated_depsgraph_get()

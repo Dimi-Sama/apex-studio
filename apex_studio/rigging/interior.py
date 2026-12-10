@@ -218,3 +218,44 @@ def set_travel(col, context, key, travel=None, direction=None):
     context.view_layer.update()
     rigging.build(col, context, previous=saved)
 
+
+
+ANCHOR_BONES = {  # driver contact point: bones it follows, first that exists
+    "hand_wheel_L": ("MCH_SteeringWheel",), "hand_wheel_R": ("MCH_SteeringWheel",),
+    "hand_knob": ("MCH_Shift_Pitch",), "hand_brake": ("MCH_Handbrake",),
+    "foot_throttle": ("MCH_Pedal_Throttle",), "foot_brake": ("MCH_Pedal_Brake",),
+    "foot_clutch": ("MCH_Pedal_Clutch",), "seat": (), "head": (),
+}
+
+
+def create_anchors(col, context):
+    """Empties a character can be constrained to; they follow the moving parts."""
+    rig = vscene.rig_of(col)
+    anchors = vscene.get_data(col).get("anchors", {})
+    if rig is None or not anchors:
+        raise ValueError("This car needs a rig and detected driver positions.")
+    remove_anchors(col)
+    made = []
+    context.view_layer.update()
+    for key, place in sorted(anchors.items()):
+        if key not in ANCHOR_BONES:
+            continue
+        empty = bpy.data.objects.new(f"APX_Anchor_{key}.{col['apx_id']}", None)
+        empty.empty_display_type, empty.empty_display_size = "SPHERE", 0.03
+        empty["apx_anchor"], empty["apx_id"] = key, col["apx_id"]
+        col.objects.link(empty)
+        bone = next((b for b in ANCHOR_BONES[key] if b in rig.data.bones), "MCH_Body")
+        rest = rig.data.bones[bone]
+        empty.parent, empty.parent_type, empty.parent_bone = rig, "BONE", bone
+        tail = rest.matrix_local.translation + rest.vector
+        frame = rest.matrix_local.copy()
+        frame.translation = tail
+        empty.matrix_parent_inverse = frame.inverted()
+        empty.location = place
+        made.append(empty)
+    return made
+
+
+def remove_anchors(col):
+    for obj in [o for o in col.all_objects if o.get("apx_anchor")]:
+        bpy.data.objects.remove(obj)

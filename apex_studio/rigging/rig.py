@@ -85,6 +85,9 @@ def remove(col):
     action = rig.animation_data.action if rig.animation_data else None
     slot = rig.animation_data.action_slot if action else None
     saved = {k: rig[k] for k in channels.CHANNELS if k in rig}
+    if any(o.get("apx_anchor") for o in col.all_objects):
+        col["apx_anchors"] = 1
+        interior.remove_anchors(col)
     for obj in list(col.all_objects):
         if obj.parent == rig:
             obj.parent = None
@@ -416,6 +419,8 @@ def build(col, context, previous=None):
     data = vscene.get_data(col)
     data["rig"] = {**builder.geo, "warnings": warnings}
     vscene.set_data(col, data)
+    if col.get("apx_anchors") and vscene.get_data(col).get("anchors"):
+        interior.create_anchors(col, context)
     return rig, warnings
 
 

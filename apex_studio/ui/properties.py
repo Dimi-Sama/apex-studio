@@ -8,6 +8,9 @@ from ..core import catalogue
 from ..core import scene as vscene
 from ..core.vehicle import LIGHT_GROUPS
 from ..materials import pbr
+from ..sound_lab import effects as sound_effects
+from ..sound_lab import profiles as sound_profiles
+from ..sound_lab import spatial
 from ..style_lab import apply as style_apply
 from ..style_lab import outlines, styles, toon
 from . import state
@@ -302,6 +305,19 @@ class ApexVehicle(bpy.types.PropertyGroup):
     flame_light: BoolProperty(name="Light Emission", default=True)
     heat_gain: FloatProperty(name="Heating Rate", default=1.0, min=0.1, max=5.0)
 
+    shift_style: EnumProperty(name="Shift Style", default="SPORT", items=[
+        ("CASUAL", "Casual", ""), ("SPORT", "Sport", ""), ("RACE", "Race", ""),
+        ("MISSED", "Missed Shift", "The first change hesitates at the gate")])
+    rev_match: BoolProperty(name="Rev Match", default=True, description="Blip the throttle on downshifts")
+    gear_type: EnumProperty(name="Transmission", default="manual", items=[
+        ("manual", "Manual (H Pattern)", ""), ("sequential", "Sequential / Paddles", ""),
+        ("automatic", "Automatic (P R N D)", "")])
+    gear_count: IntProperty(name="Gears", default=6, min=4, max=7)
+    reverse_place: EnumProperty(name="Reverse", default="DEFAULT", items=[
+        ("DEFAULT", "Usual for This Count", ""), ("LEFT_UP", "Left of 1st", ""), ("LEFT_DOWN", "Left of 2nd", ""),
+        ("RIGHT_DOWN", "Below 5th / Right of Last", ""), ("BEYOND_UP", "Beyond Top Gear", "")])
+    push_down: BoolProperty(name="Push Down for Reverse")
+
     # rig tools
     assign_role: EnumProperty(name="Part", items=[
         (r, r.replace("_", " ").title(), "") for r in
@@ -312,7 +328,12 @@ class ApexVehicle(bpy.types.PropertyGroup):
     assign_movable: EnumProperty(name="Hinged Part", items=[
         ("door_L", "Left Door", ""), ("door_R", "Right Door", ""), ("door_RL", "Rear Left Door", ""),
         ("door_RR", "Rear Right Door", ""), ("hood", "Hood", ""), ("trunk", "Trunk", ""),
-        ("spoiler", "Spoiler", ""), ("steering_wheel", "Steering Wheel", "")])
+        ("spoiler", "Spoiler", ""), ("steering_wheel", "Steering Wheel", ""),
+        ("window_FL", "Front Left Window", ""), ("window_FR", "Front Right Window", ""),
+        ("window_RL", "Rear Left Window", ""), ("window_RR", "Rear Right Window", ""),
+        ("shifter", "Gear Lever", ""), ("pedal_throttle", "Accelerator Pedal", ""),
+        ("pedal_brake", "Brake Pedal", ""), ("pedal_clutch", "Clutch Pedal", ""),
+        ("handbrake", "Handbrake", ""), ("popup_L", "Left Pop-up Lamp", ""), ("popup_R", "Right Pop-up Lamp", "")])
     assign_light: EnumProperty(name="Lamp", items=[(g, g.replace("_", " ").title(), "") for g in LIGHT_GROUPS])
     category: EnumProperty(name="Material Type", items=[
         (c, c.replace("_", " ").title(), "") for c in
@@ -321,18 +342,59 @@ class ApexVehicle(bpy.types.PropertyGroup):
          "black", "generic")])
 
 
-CLASSES = (ApexCar, ApexScene, ApexVehicle)
+class ApexSound(bpy.types.PropertyGroup):
+    """Sound Lab bake settings of the scene."""
+
+    source: EnumProperty(name="Sound Source", default="AUTO", items=[
+        ("AUTO", "Best Available", "The car's own AC sample bank, otherwise a procedural voice"),
+        ("PRESET", "Procedural Preset", "Original synthesis"),
+        ("CUSTOM", "My Recordings", "A folder of RPM-named WAV, OGG or FLAC loops"),
+        ("SAVED", "Saved Profile", "A profile saved earlier")])
+    preset: EnumProperty(name="Preset", items=[(k, v.name, "") for k, v in sound_profiles.PRESETS.items()])
+    folder: StringProperty(name="Folder", subtype="DIR_PATH")
+    saved: StringProperty(name="Profile Name")
+    perspective: EnumProperty(name="Listener", default="EXTERIOR", items=[
+        (p, p.replace("_", " ").title(), "") for p in spatial.PERSPECTIVES])
+    surface: EnumProperty(name="Surface", default="ASPHALT",
+                          items=[(k, k.title(), "") for k in sound_effects.SURFACES])
+    rate: EnumProperty(name="Sample Rate", default="48000", items=[
+        ("44100", "44.1 kHz", ""), ("48000", "48 kHz", ""), ("96000", "96 kHz", "")])
+    bits: EnumProperty(name="Bit Depth", default="24", items=[("16", "16 bit", ""), ("24", "24 bit", "")])
+    output: StringProperty(name="Output", subtype="DIR_PATH", default="//audio/")
+    stems: BoolProperty(name="Write Stems", default=True)
+    all_vehicles: BoolProperty(name="All Vehicles", description="Mix every rigged car in the scene")
+    doppler: BoolProperty(name="Doppler", default=True)
+    muffle: FloatProperty(name="Cabin Muffling", default=1.0, min=0.25, max=4.0)
+    normalise: BoolProperty(name="Normalise", default=True)
+    limiter: BoolProperty(name="Limiter", default=True)
+    fade_in: FloatProperty(name="Fade In", default=0.05, min=0.0, max=10.0, subtype="TIME_ABSOLUTE")
+    fade_out: FloatProperty(name="Fade Out", default=0.25, min=0.0, max=10.0, subtype="TIME_ABSOLUTE")
+    engine_start: BoolProperty(name="Engine Start")
+    engine_stop: BoolProperty(name="Engine Stop")
+    seed: IntProperty(name="Seed", default=11, min=0)
+    volume_engine: FloatProperty(name="Engine", default=1.0, min=0.0, max=4.0)
+    volume_exhaust: FloatProperty(name="Exhaust", default=1.0, min=0.0, max=4.0)
+    volume_tyres: FloatProperty(name="Tyres", default=1.0, min=0.0, max=4.0)
+    volume_turbo: FloatProperty(name="Turbo", default=1.0, min=0.0, max=4.0)
+    volume_transmission: FloatProperty(name="Transmission", default=1.0, min=0.0, max=4.0)
+    volume_mechanical: FloatProperty(name="Mechanical", default=1.0, min=0.0, max=4.0)
+    last_report: StringProperty()
+
+
+CLASSES = (ApexCar, ApexScene, ApexVehicle, ApexSound)
 
 
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.Scene.apex = PointerProperty(type=ApexScene)
+    bpy.types.Scene.apex_sound = PointerProperty(type=ApexSound)
     bpy.types.Collection.apex = PointerProperty(type=ApexVehicle)
 
 
 def unregister():
     del bpy.types.Collection.apex
+    del bpy.types.Scene.apex_sound
     del bpy.types.Scene.apex
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)

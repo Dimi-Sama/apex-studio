@@ -313,6 +313,82 @@ def _():
     assert not [m for o in vscene.objects(col) for m in o.modifiers if m.name == interior.SKIN]
 
 
+@check("sound bake, strips, stale detection and operators")
+def _():
+    from apex_studio.sound_lab import bake, render
+
+    global col, rig
+    col = bpy.data.collections[col.name]
+    rig, _w = rigging.build(col, bpy.context)
+    presets.apply(bpy.context, col, "ACCEL", 1)
+    folder = Path(tempfile.mkdtemp(prefix="apex_audio_"))
+    scene = bpy.context.scene
+    scene.render.fps, scene.render.fps_base = 30000, 1001.0
+    out = bake.bake(bpy.context, [col], 1, 90, render.Settings(), folder, name="t")
+    assert abs(out["analysis"]["duration"] - 90 * 1001 / 30000) < 1e-3, out["analysis"]
+    assert out["analysis"]["clipped_samples"] == 0 and not out["analysis"]["silent"]
+    assert (folder / "t_Master.wav").is_file() and (folder / "t_apex_audio.json").is_file()
+    scene.sequence_editor_create().strips.new_sound("mine", str(folder / "t_Master.wav"), channel=1, frame_start=1)
+    first = bake.add_strips(bpy.context, folder, out)
+    assert bake.add_strips(bpy.context, folder, out) == first
+    assert len(scene.sequence_editor.strips) == first + 1
+    assert not bake.is_stale(bpy.context, folder, "t")
+    sync.keys.write(rig, sync.keys.channel_path("rpm"), [1, 90], [2000, 6000])
+    rig["override_rpm"] = 1.0
+    assert bake.is_stale(bpy.context, folder, "t")
+    assert bake.remove_strips(scene) == first and len(scene.sequence_editor.strips) == 1
+    scene.render.fps, scene.render.fps_base = 24, 1.0
+
+
+@check("panel operators run")
+def _():
+    global rig
+    scene = bpy.context.scene
+    scene.apex.active_vehicle = col["apx_id"]
+    bpy.context.view_layer.objects.active = vscene.rig_of(col)
+    col.apex.gear_type, col.apex.gear_count = "manual", 5
+    assert bpy.ops.apex.gearbox() == {"FINISHED"}
+    rig = vscene.rig_of(col)
+    bpy.context.view_layer.objects.active = rig
+    assert interior.gear_settings(col)["gears"] == 5
+    assert bpy.ops.apex.select_gear(gear=3) == {"FINISHED"} and rig["gear"] == 3.0
+    assert bpy.ops.apex.windows(amount=1.0, key=True) == {"FINISHED"} and rig["window_FR"] == 1.0
+    scene.apex.start, scene.apex.end = 1, 60
+    assert bpy.ops.apex.generate_shifts() == {"FINISHED"}
+    assert bpy.ops.apex.neutral_rev() == {"FINISHED"}
+    assert bpy.ops.apex.clear_shifts() == {"FINISHED"}
+    scene.apex_sound.source, scene.apex_sound.preset = "PRESET", "V8_CROSS"
+    assert bpy.ops.apex.sound_assign() == {"FINISHED"}
+    scene.apex_sound.output = tempfile.mkdtemp(prefix="apex_audio_")
+    assert bpy.ops.apex.sound_bake(preview=False) == {"FINISHED"}
+    assert bpy.ops.apex.sound_bake(preview=True) == {"FINISHED"}
+    assert bpy.ops.apex.sound_check() == {"FINISHED"}
+    assert "Cross-plane" in bpy.data.texts["Apex Audio Report"].as_string()
+    assert bpy.ops.apex.sound_remove() == {"FINISHED"}
+
+
+@check("driver attach points follow the parts and survive a rig rebuild")
+def _():
+    global rig
+    data = vscene.get_data(col)
+    data["anchors"] = {"hand_knob": [0.0, 0.0, 0.70], "foot_brake": [0.38, -0.8, 0.46], "head": [0.4, 0.2, 1.2]}
+    vscene.set_data(col, data)
+    rig = vscene.rig_of(col)
+    sync.keys.remove(rig, {sync.keys.channel_path("gear")}.__contains__)  # keyed by the test above
+    rig["gear"], rig["override_gear"] = 1.0, 1.0
+    refresh(rig)
+    made = {o["apx_anchor"]: o for o in interior.create_anchors(col, bpy.context)}
+    refresh(rig)
+    near(made["head"].matrix_world.translation, (0.4, 0.2, 1.2))
+    near(made["foot_brake"].matrix_world.translation, (0.38, -0.8, 0.46))
+    before = made["hand_knob"].matrix_world.translation.copy()
+    rig["gear"] = 2.0
+    refresh(rig)
+    assert (made["hand_knob"].matrix_world.translation - before).length > 0.05
+    rig, _w = rigging.build(col, bpy.context)
+    assert len([o for o in col.all_objects if o.get("apx_anchor")]) == 3
+
+
 for name, status, detail in results:
     print(f"{status} {name}")
     if detail:
