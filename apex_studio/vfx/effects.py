@@ -442,7 +442,7 @@ def build_flames(context, col, start=None, end=None, auto=True, length=0.55, rad
 
 # ---- headlight beams ---------------------------------------------------------
 
-def build_headlights(context, col, power=120.0):
+def build_headlights(context, col, power=400.0):
     """Spot lights in front of the headlamps, driven by the light channels."""
     rig = vscene.rig_of(col)
     if rig is None:

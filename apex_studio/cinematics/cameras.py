@@ -22,7 +22,7 @@ PRESETS = {
     "CHASE": ("Chase", (0.0, 6.5, 1.9), (0, -1.0, 0.8), 40, "CHASE"),
     "LOW_BUMPER": ("Low Bumper", (1.0, -3.4, 0.25), (0, -1.2, 0.45), 28, "CHASE"),
     "WHEEL": ("Wheel Close-up", (2.2, -2.2, 0.45), "wheel", 70, "CHASE"),
-    "INTERIOR": ("Interior", (-0.1, 0.9, 1.15), (0.1, -1.5, 0.9), 20, "CHASE"),
+    "INTERIOR": ("Interior", "cabin", (0.1, -1.5, 0.9), 20, "CHASE"),
     "DRIVER": ("Driver POV", "driver", (0.36, -4.0, 0.9), 22, "CHASE"),
     "DASHBOARD": ("Dashboard", (0.1, 0.35, 1.1), (0.25, -0.6, 0.85), 30, "CHASE"),
     "ORBIT": ("Orbit", (5.5, -3.0, 1.6), (0, 0, 0.55), 55, "ORBIT"),
@@ -46,7 +46,7 @@ def _driver_position(col):
     wheel = data.get("movables", {}).get("steering_wheel")
     if wheel:
         p = wheel["pivot"]
-        return (p[0], p[1] + 0.52, p[2] + 0.27)
+        return (p[0], p[1] + 0.52, p[2] + 0.23)
     lo, hi = data["bounds"]
     return (0.36, 0.25, hi[2] * 0.85)
 
@@ -59,6 +59,9 @@ def create(context, col, preset):
     folder = vscene.child_collection(col, "Cameras", vid)
     if offset == "driver":
         offset = _driver_position(col)
+    elif offset == "cabin":  # between the seats, just behind the driver's head
+        driver = _driver_position(col)
+        offset = (-0.1, driver[1] + 0.2, driver[2] + 0.08)
     if target == "wheel":
         wheel = data["wheels"]["FL"]["center"]
         target = tuple(wheel)

@@ -1,0 +1,44 @@
+# Architecture
+
+```
+importers/            game files -> VehicleAsset (numpy, no bpy)
+  assetto_corsa/      KN5 reader, ini/json metadata
+  forza_horizon_6/    zip access, Grub bundles, modelbin, carbin, materials
+  generic.py          adopt meshes already in the scene (bpy)
+  builder.py          VehicleAsset -> collections, objects, materials
+core/                 data model, Steam discovery, catalogue, scene storage
+materials/pbr.py      MaterialSpec -> Principled node trees, controls
+rigging/              armature + drivers, manual mapping
+animation/            pure motion solver, paths, bake, presets
+style_lab/            toon node group, outline geometry nodes
+vfx/                  geometry-node particles, flames, heat
+telemetry/            UDP decoding, .apxrec, apply
+cinematics/           cameras, studio
+ui/                   preferences, properties, operators, panels
+```
+
+## Rules
+* Parsers, solver, catalogue and telemetry do not import `bpy`, so they are unit
+  tested without Blender.
+* **Vehicle space:** metres, Z up, forward -Y, left +X, ground Z = 0.
+  AC (Y up, +Z forward): `(x, y, z) -> (x, -z, y)`.
+  FH6 (left-handed): `(x, y, z) -> (-x, -z, y)`, winding flipped.
+* Everything a saved file needs is native: collections, ID properties, drivers
+  using only Blender's *simple expressions*, node groups. A `.blend` plays
+  without the add-on and without script auto-run.
+* Solved motion lives in `*_auto` channels; manual channels and control bones
+  are additive.
+* Nothing runs in threads or handlers. One timer exists only while recording.
+
+## Rig hierarchy
+```
+CTRL_Master > CTRL_Drift > MCH_Drift
+  CTRL_Body > MCH_Body > hinged parts, lamps
+  CTRL_Suspension_w > MCH_Steer_w (hub, caliper)
+                        CTRL_Wheel_w > MCH_Spin_w (tyre, rim, disc)
+```
+
+## Effects
+Emission is sampled once into a point mesh (birth frame, origin, velocity).
+Geometry nodes evaluate each particle from the current frame, which makes
+scrubbing and out-of-order rendering exact.

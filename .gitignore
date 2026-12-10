@@ -12,3 +12,5 @@ test_output/
 *.png
 *.apxrec
 .venv/
+apex_studio/LICENSE.txt
+apex_studio/THIRD_PARTY_NOTICES.md

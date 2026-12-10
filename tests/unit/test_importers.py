@@ -94,5 +94,16 @@ class Classification(unittest.TestCase):
         self.assertEqual(common.light_group("headlight", (0.6, -2, 0.6)), "head")
 
 
+class FinerLodTest(unittest.TestCase):
+    def test_never_falls_back_to_coarser_levels(self):
+        from types import SimpleNamespace as NS
+
+        from apex_studio.importers.forza_horizon_6.importer import _finer_lod
+
+        proxies = NS(meshes=[NS(lod_flags=1 << n) for n in range(2, 7)])  # LOD1..LOD5
+        self.assertEqual(_finer_lod(proxies, 1 << 1), 0)  # asking for LOD0: draw nothing
+        self.assertEqual(_finer_lod(proxies, 1 << 4), 1 << 3)  # LOD3 present or not: next finer
+        self.assertEqual(_finer_lod(NS(meshes=[NS(lod_flags=0b1)]), 1 << 1), 0b1)  # LODS
+
 if __name__ == "__main__":
     unittest.main()

@@ -305,13 +305,28 @@ class _Loader:
         try:
             model = modelbin.parse(data, lod_mask=self.lod_mask)
             if not model.meshes and model.materials:
-                model = modelbin.parse(data, lod_mask=0x7F)
+                # Only take a finer level. A part that exists solely at coarser
+                # levels is a distance proxy the game does not draw up close.
+                fallback = _finer_lod(modelbin.parse(data, lod_mask=0x7F), self.lod_mask)
+                if fallback:
+                    model = modelbin.parse(data, lod_mask=fallback)
         except FormatError as exc:
             self.asset.diagnostics.unsupported.append(f"{path.split(chr(92))[-1]}: {exc}")
             return None
         for w in model.warnings:
             self.asset.diagnostics.warn(f"{path.split(chr(92))[-1]}: {w}")
         return model
+
+
+def _finer_lod(model, wanted):
+    """Mask of the coarsest level finer than `wanted` that has meshes, else 0."""
+    present = 0
+    for mesh in model.meshes:
+        present |= mesh.lod_flags
+    for bit in range(wanted.bit_length() - 2, -1, -1):
+        if present & (1 << bit):
+            return 1 << bit
+    return 0
 
 
 def _classify(path, bone_name, part):

@@ -25,7 +25,7 @@ from apex_studio.vfx import effects  # noqa: E402
 
 CARS = {
     "AC": ["ks_mazda_miata", "bmw_m3_e30", "ks_toyota_ae86_drift", "bksy_nissan_skyline_r34_vspec",
-           "bmw_m2_g87_mlz"],
+           "bmw_m2_g87_mlz", "bmw_m3_gt2"],
     "FH6": ["MAZ_Miata_94", "ACU_Integra_23", "TOY_34_SupraMkIV_95", "BMW_E46M3_05", "FER_F40_87",
             "JEE_Wrangler_12", "LAM_Countach_88"],
 }

@@ -312,11 +312,11 @@ def build(material, spec, images):
         ramp = t.add("ShaderNodeValToRGB")
         e = ramp.color_ramp.elements
         e[0].position, e[0].color = 0.0, (0.25, 0.0, 0.0, 1.0)
-        e[1].position, e[1].color = 1.0, (1.0, 0.75, 0.25, 1.0)
+        e[1].position, e[1].color = 1.0, (1.0, 0.35, 0.04, 1.0)
         ramp.color_ramp.elements.new(0.5).color = (1.0, 0.12, 0.01, 1.0)
         t.link(attr.outputs["Fac"], ramp.inputs[0])
         t.link(ramp.outputs[0], sock("Emission Color"))
-        t.link(t.math("MULTIPLY", t.math("POWER", attr.outputs["Fac"], 2.0), 8.0), sock("Emission Strength"))
+        t.link(t.math("MULTIPLY", t.math("POWER", attr.outputs["Fac"], 2.0), 1.6), sock("Emission Strength"))
 
     material.diffuse_color = (*spec.base_color, 1.0 if not transparent else 0.35)
     material.metallic = spec.metallic
