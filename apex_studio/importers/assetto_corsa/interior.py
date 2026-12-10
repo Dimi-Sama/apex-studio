@@ -82,10 +82,14 @@ def _shifter(asset, nodes, anim):
 
 def _handbrake(asset, nodes):
     members = [m for m in asset.meshes if not m.movable and m.role in ("interior", "body")
-               and re.search(r"hand_?brake|freno_?a_?mano|e_?brake", m.node_path, re.I)]
+               and re.search(r"hand_?brake|freno_?a_?mano|(?<![a-z])e_?brake", m.node_path, re.I)]
     if not members:
         return
     points = np.vstack([m.positions for m in members])
+    centre = points.mean(0)
+    if abs(centre[0]) > 0.35 or centre[2] > 0.8:  # a handbrake sits low, between the seats
+        asset.diagnostics.warn("A part named like a handbrake is not where one would be; left in place.")
+        return
     named = [n for name, n in nodes.items() if re.fullmatch(r"hand_?brake\d*", name, re.I)]
     pivot = _position(named[0]) if named else np.array(
         [points[:, 0].mean(), points[:, 1].max(), points[:, 2].min()])
