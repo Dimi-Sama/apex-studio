@@ -7,24 +7,28 @@ data, weights, materials and actions; releasing removes what was added.
 """
 import json
 import math
+import re
 
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 from ..core import scene as vscene
 from . import cabin, character, solver
 from . import mapping as maps
 
 PREFIX = "APX_DRV"
-WEIGHTS = ("w_knob", "w_handbrake", "w_brake", "w_clutch")
+WEIGHTS = ("w_knob", "w_handbrake", "w_brake", "w_clutch", "w_reach")
+STEER = ("turn_L", "turn_R", "lift_L", "lift_R", "keyed_wheel")
 MOTION = ("lean_roll", "lean_pitch", "look_yaw", "look_pitch")
 INFLUENCES = ("inf_hand_L", "inf_hand_R", "inf_foot_L", "inf_foot_R", "inf_torso", "inf_head")
 FINGERS = ("f_index", "f_middle", "f_ring", "f_pinky")
 DEFAULTS = {"recline": 20.0, "grip_angle": 82.0, "steer_limit": 58.0, "seat_forward": 0.0, "seat_height": 0.0,
             "seat_side": 0.0, "adjust_seat": True, "hands": "WHEEL", "gaze": 0.0, "gaze_out": 0.0, "gaze_in": 0.0,
             "head_tilt": 0.0,
-            "toes_up": 32.0, "grip_fingers": True, "shift_hand": "AUTO", "lean_gain": 1.0}
+            "steering_style": "REGRIP", "grip_offset_L": 0.0, "grip_offset_R": 0.0, "wrist_roll": 0.0,
+            "shift_reach": 0.3, "shift_hold": 0.12, "shift_return": 0.35, "arc_height": 0.05,
+            "toes_up": 32.0, "grip_fingers": True, "curl": 1.0, "shift_hand": "AUTO", "lean_gain": 1.0}
 
 
 def bindings(scene):
@@ -69,6 +73,86 @@ class _Helpers:
         obj.location, obj.rotation_euler = matrix.to_translation(), matrix.to_euler()
         self.made[name] = obj
         return obj
+
+
+ADJUSTABLE = ("grip_", "elbow_", "knee_", "rest_foot_", "press_foot_", "knob_", "handbrake_", "lap_", "sill_",
+              "reach_")
+
+
+def car_key(col):
+    """Name of the car model, the same for every import of it."""
+    return re.sub(r"\.\d+$", "", col.name)
+
+
+def _local(values):
+    return Matrix.LocRotScale(Vector(values[:3]), Euler(values[3:]), None)
+
+
+def save_corrections(context, root):
+    """Remember how the artist moved the anchors, for this character in this car."""
+    arm, data = root["apx_char"], info(root)
+    col = vscene.collection_of(data["vehicle"], context.scene)
+    moved = {}
+    for name, obj in helpers_of(root).items():
+        if "apx_base" not in obj:
+            continue
+        delta = _local(list(obj["apx_base"])).inverted() @ _local([*obj.location, *obj.rotation_euler])
+        if delta.translation.length > 1e-4 or delta.to_quaternion().angle > 1e-3:
+            moved[name] = [*delta.translation, *delta.to_euler()]
+    store = json.loads(arm.data.get("apx_corrections", "{}"))
+    key = f"{car_key(col)}:{data['seat']}"
+    if moved:
+        store[key] = moved
+    else:
+        store.pop(key, None)
+    arm.data["apx_corrections"] = json.dumps(store)
+    return len(moved)
+
+
+def apply_corrections(arm, col, helpers, seat=None):
+    root = helpers.get("root")
+    seat = seat or (info(root)["seat"] if root else "DRIVER")
+    saved = json.loads(arm.data.get("apx_corrections", "{}")).get(f"{car_key(col)}:{seat}", {})
+    for name, values in saved.items():
+        obj = helpers.get(name)
+        if obj is None or "apx_base" not in obj:
+            continue
+        matrix = _local(list(obj["apx_base"])) @ _local(values)
+        obj.location, obj.rotation_euler = matrix.to_translation(), matrix.to_euler()
+    return len(saved)
+
+
+def forget_corrections(context, root):
+    """Put every anchor back where the automatic seating put it."""
+    for obj in helpers_of(root).values():
+        if "apx_base" in obj:
+            values = list(obj["apx_base"])
+            obj.location, obj.rotation_euler = values[:3], values[3:]
+    return save_corrections(context, root)
+
+
+def add_reach(context, root, side="R"):
+    """Give one hand an extra target (a switch, the start button): an empty the
+    artist places, reached by keying `w_reach`."""
+    helpers = helpers_of(root)
+    if f"reach_{side}" in helpers:
+        return helpers[f"reach_{side}"]
+    end = helpers.get(f"hand_{side}")
+    if end is None:
+        raise ValueError("This character has no hand targets.")
+    col = vscene.collection_of(info(root)["vehicle"], context.scene)
+    rig = vscene.rig_of(col)
+    context.view_layer.update()
+    maker = _Helpers(root.users_collection[0], rig, info(root)["id"])
+    world = end.matrix_world.copy()
+    car = rig.matrix_world @ rig.pose.bones["MCH_Body"].matrix @ rig.data.bones["MCH_Body"].matrix_local.inverted()
+    local = car.inverted() @ world
+    point = local.translation + Vector((-0.2 if side == "L" else 0.2, -0.12, -0.05))
+    target = maker.empty(f"reach_{side}", point, local.to_3x3().normalized(), size=0.05, shape="SPHERE")
+    con = end.constraints.new("COPY_TRANSFORMS")
+    con.name, con.target = f"{PREFIX}_reach", target
+    drive(con, "influence", "w", root, [("w", "w_reach")])
+    return target
 
 
 def attach(obj, rig, bone):
@@ -145,7 +229,7 @@ def _limb_chain(arm, mapping, end):
     return [mapping.roles[f"{n}_{side}"] for n in names]
 
 
-def assign(context, col, arm, seat="DRIVER", options=None, allow_shared=False):
+def assign(context, col, arm, seat="DRIVER", options=None, allow_shared=False, use_corrections=True):
     """Seat `arm`. Returns the binding object; raises ValueError with the reason."""
     rig = _check(context, col, arm, seat, allow_shared)
     opts = {**DEFAULTS, **(options or {})}
@@ -183,7 +267,9 @@ def assign(context, col, arm, seat="DRIVER", options=None, allow_shared=False):
     # the armature object follows the root; its own scale is kept
     root.location = Vector(pelvis) - Vector(body["pelvis_mid_local"])
     root.rotation_euler = facing.to_euler()
-    originals = {"location": list(arm.location), "bones": {}, "props": {}}
+    originals = {"location": list(arm.location), "bones": {}, "props": {}, "rotations": {}}
+    for name in STEER:
+        _custom(root, name, 0.0, -3.2, 3.2, "Generated steering hand motion")
     con = arm.constraints.new("CHILD_OF")
     con.name, con.target = f"{PREFIX}_seat", root
     con.inverse_matrix = Matrix.Translation(-arm.location)
@@ -254,8 +340,8 @@ def assign(context, col, arm, seat="DRIVER", options=None, allow_shared=False):
 
     if mapping.family == "RIGIFY":
         _rigify_settings(arm, originals)
-        if opts["grip_fingers"]:
-            _curl(arm, originals, {s: 0.78 if grips[s]["kind"] == "wheel" else 0.93 for s in "LR"})
+    if opts["grip_fingers"]:
+        _curl(arm, mapping, body, originals, {s: grips[s]["kind"] for s in "LR"}, opts["curl"])
 
     virtual = sorted(k for k, p in pedals.items() if p["virtual"])
     data = {"id": bid, "vehicle": col["apx_id"], "seat": seat, "family": mapping.family, "options": opts,
@@ -266,6 +352,11 @@ def assign(context, col, arm, seat="DRIVER", options=None, allow_shared=False):
                        "seat_note": place["note"], "height_m": round(body["height"], 2)}}
     root["apx_binding"] = json.dumps(data)
     root["apx_char"] = arm
+    for name, obj in helpers.made.items():
+        if name.startswith(ADJUSTABLE):
+            obj["apx_base"] = [*obj.location, *obj.rotation_euler]
+    if use_corrections:
+        apply_corrections(arm, col, helpers.made)
     arm.update_tag()
     context.view_layer.update()
     return root
@@ -289,10 +380,14 @@ def _targets(opts, body, place, pelvis, steering, pedals, controls):
             up = solver.unit(np.cross(axis, right))
             if up[2] < 0:
                 up = -up
-            angle = math.radians(opts["grip_angle"])
+            angle = math.radians(opts["grip_angle"] + opts[f"grip_offset_{side}"] * sign)
             radial = right * math.sin(angle) * sign + up * math.cos(angle)
             point = steering["centre"] + radial * steering["radius"]
             direction, palm, kind = -axis + up * 0.25, -radial, "wheel"
+            roll = math.radians(opts["wrist_roll"]) * sign
+            if roll:
+                twist = Matrix.Rotation(roll, 3, Vector(solver.unit(direction)))
+                palm = np.array(twist @ Vector(palm))
         elif on_sill:
             point = np.array((place["wall"] - place["outer"] * 0.04, pelvis[1] - 0.2, place["cushion"] + 0.36))
             direction, palm, kind = np.array((0, -1.0, -0.1)), np.array((0, 0, -1.0)), "sill"
@@ -300,7 +395,8 @@ def _targets(opts, body, place, pelvis, steering, pedals, controls):
             point = pelvis + np.array((0.09 * sign, -0.24, 0.1))
             direction, palm, kind = np.array((-0.15 * sign, -1.0, -0.25)), np.array((0, 0.2, -1.0)), "lap"
         grips[side] = {"point": point, "direction": direction, "palm": palm, "kind": kind,
-                       "wrist": solver.wrist_for(point, rest, direction, palm)}
+                       "wrist": solver.wrist_for(point, rest, direction, palm, depth=0.029, along=0.97)
+                       if kind == "wheel" else solver.wrist_for(point, rest, direction, palm)}
     for side in "LR":
         sign = 1 if side == "L" else -1
         ankle, ball = body[f"ankle_{side}"], body[f"ball_{side}"]
@@ -348,7 +444,7 @@ def _hand(helpers, root, arm, body, facing, mapping, side, grip, steering, contr
         axis = Vector(steering["axis"])
         base = axis.to_track_quat("Y", "Z").to_matrix()
         pivot = helpers.empty(f"wheel_{side}", steering["pivot"], base, size=steering["radius"], shape="CIRCLE")
-        spin = _spin(helpers, pivot, side, math.radians(opts["steer_limit"]))
+        spin = _spin(helpers, root, pivot, side, math.radians(opts["steer_limit"]))
         inverse = base.inverted()
         local = inverse @ (Vector(grip["wrist"]) - Vector(steering["pivot"]))
         layers.append((helpers.empty(f"grip_{side}", local, inverse @ rotation, parent=spin), ""))
@@ -365,20 +461,37 @@ def _hand(helpers, root, arm, body, facing, mapping, side, grip, steering, contr
             turn = _hand_matrix(arm, bone, body, facing, side, direction, palm)
             layers.append((helpers.empty(f"{key}_{side}", wrist, turn, bone=bone_name), weight))
     end = _blend(helpers, root, f"hand_{side}", layers)
+    if side == shift and controls:
+        arc = helpers.empty(f"arc_{side}", size=0.01)
+        arc.parent = None
+        arc.location = arc.rotation_euler = (0, 0, 0)
+        lift = arc.driver_add("location", 2)
+        lift.driver.type = "SCRIPTED"
+        lift.driver.expression = f"{opts['arc_height'] * 4:.4f}*(a*(1-a)+b*(1-b))"
+        _variables(lift.driver, root, [("a", "w_knob"), ("b", "w_handbrake")])
+        con = end.constraints.new("COPY_LOCATION")
+        con.name, con.target, con.use_offset = f"{PREFIX}_arc", arc, True
+        con.target_space, con.owner_space = "LOCAL", "WORLD"
     if mapping.family == "RIGIFY":
         for kind in ("COPY_LOCATION", "COPY_ROTATION"):
             _constraint(arm.pose.bones[bone], kind, end, root, "i", [("i", f"inf_hand_{side}")], "hand")
     return end
 
 
-def _spin(helpers, pivot, side, limit):
-    """A child of the wheel pivot that turns with the wheel, up to a comfortable angle."""
+def _spin(helpers, root, pivot, side, limit):
+    """A child of the wheel pivot that turns with the wheel, up to a comfortable
+    angle, or follows the keyed hand motion once the driver has been animated."""
     spin = helpers.empty(f"spin_{side}", parent=pivot, size=0.02)
     if "MCH_SteeringWheel" not in helpers.rig.data.bones:
         return spin
     curve = spin.driver_add("rotation_euler", 1)
     curve.driver.type = "SCRIPTED"
-    curve.driver.expression = f"max({-limit:.4f},min({limit:.4f},w))"
+    curve.driver.expression = f"max({-limit:.4f},min({limit:.4f},w))*(1-k)+t*k"
+    _variables(curve.driver, root, [("t", f"turn_{side}"), ("k", "keyed_wheel")])
+    lift = spin.driver_add("location", 1)  # along the wheel axis, toward the driver
+    lift.driver.type = "SCRIPTED"
+    lift.driver.expression = "h*0.055"
+    _variables(lift.driver, root, [("h", f"lift_{side}")])
     item = curve.driver.variables.new()
     item.name, item.type = "w", "SINGLE_PROP"
     item.targets[0].id = helpers.rig
@@ -439,13 +552,59 @@ def _rigify_settings(arm, originals):
                     bone[prop] = type(bone[prop])(value)
 
 
-def _curl(arm, originals, amounts):
-    for side, amount in amounts.items():
-        for finger in FINGERS:
-            bone = arm.pose.bones.get(f"{finger}.01_master.{side}")
-            if bone is not None:
-                originals["bones"][bone.name] = list(bone.scale)
-                bone.scale = (1.0, amount, 1.0)
+# bend of the three joints of a finger (degrees) for each kind of hold
+CURLS = {"wheel": (58.0, 72.0, 55.0), "knob": (40.0, 55.0, 40.0), "sill": (12.0, 18.0, 12.0),
+         "lap": (14.0, 20.0, 14.0)}
+
+
+def finger_chains(arm, mapping, side):
+    """The pose bones of each finger, knuckle first (thumb excluded)."""
+    if mapping.family == "RIGIFY":
+        chains = [[arm.pose.bones.get(f"{finger}.0{i}.{side}") for i in (1, 2, 3)] for finger in FINGERS]
+        return [c for c in chains if all(c)]
+    hand = arm.pose.bones[mapping.roles[f"hand_{side}"]]
+    out = []
+    for child in hand.children:
+        if "thumb" in child.name.lower():
+            continue
+        chain = [child]
+        while len(chain) < 3 and chain[-1].children:
+            chain.append(chain[-1].children[0])
+        if len(chain) == 3:
+            out.append(chain)
+    return out
+
+
+def _curl(arm, mapping, body, originals, kinds, strength=1.0):
+    """Bend the fingers toward the palm, whatever the bones' roll is."""
+    for side, kind in kinds.items():
+        wrist, knuckle, thumb = (np.asarray(body[f"{k}_{side}"], float) for k in ("wrist", "knuckle", "thumb"))
+        f, t = knuckle - wrist, thumb - wrist
+        palm = Vector(solver.unit(np.cross(f, t) if side == "L" else np.cross(t, f)))
+        facing = body["facing"].to_3x3()  # armature space to the space the body was measured in
+        bends = [(chain, CURLS[kind]) for chain in finger_chains(arm, mapping, side)]
+        if mapping.family == "RIGIFY":
+            thumb_chain = [arm.pose.bones.get(f"thumb.0{i}.{side}") for i in (1, 2, 3)]
+            if all(thumb_chain):
+                bends.append((thumb_chain, tuple(a * 0.45 for a in CURLS[kind])))
+        for chain, angles in bends:
+            for bone, angle in zip(chain, angles):
+                rest = bone.bone.matrix_local.to_3x3()
+                direction = rest.col[1].normalized()
+                axis = direction.cross((facing.inverted() @ palm).normalized())
+                if axis.length < 1e-4:
+                    continue
+                local = rest.inverted() @ axis.normalized()
+                turn = Quaternion(local.normalized(), math.radians(angle * strength))
+                mode = bone.rotation_mode
+                if mode == "QUATERNION":
+                    originals["rotations"][bone.name] = ["rotation_quaternion", list(bone.rotation_quaternion)]
+                    bone.rotation_quaternion = turn
+                elif mode == "AXIS_ANGLE":
+                    continue
+                else:
+                    originals["rotations"][bone.name] = ["rotation_euler", list(bone.rotation_euler)]
+                    bone.rotation_euler = turn.to_euler(mode)
 
 
 def release(context, root):
@@ -466,6 +625,8 @@ def release(context, root):
         for bone, props in originals["props"].items():
             for prop, value in props.items():
                 arm.pose.bones[bone][prop] = value
+        for bone, (path, value) in originals.get("rotations", {}).items():
+            setattr(arm.pose.bones[bone], path, value)
         for bone, scale in originals["bones"].items():
             arm.pose.bones[bone].scale = scale
         arm.update_tag()

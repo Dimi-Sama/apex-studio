@@ -265,8 +265,9 @@ def benchmark():
     (OUT / "benchmark.json").write_text(json.dumps(out, indent=1))
 
 
-for name, func in (("manual", clip_manual), ("rhd", clip_rhd), ("drift", clip_drift), ("two", clip_two),
-                   ("bench", benchmark)):
-    if not WANTED or name in WANTED:
-        func()
-        print("DEMO done", name)
+if __name__ == "__main__":
+    for name, func in (("manual", clip_manual), ("rhd", clip_rhd), ("drift", clip_drift), ("two", clip_two),
+                       ("bench", benchmark)):
+        if not WANTED or name in WANTED:
+            func()
+            print("DEMO done", name)

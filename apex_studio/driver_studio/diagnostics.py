@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Estimated clipping and rig problems. These are warnings, not proof."""
+import math
+
 import numpy as np
 from mathutils import Vector
 
 from ..core import scene as vscene
 from . import animate, binding, cabin, character
+from . import mapping as maps
 
 SEGMENTS = (("torso", "pelvis", "head"), ("head", "head", None),
             ("arm", "upper_arm", "forearm"), ("arm", "forearm", "hand"), ("hand", "hand", None),
@@ -114,3 +117,43 @@ def warnings(context, root):
     if animate.is_stale(context, root):
         out.append("The car's animation changed: update the driver animation")
     return out
+
+
+def contacts(context, root, start, end):
+    """How far the real hands and feet are from their targets, frame by frame.
+
+    Position (cm) and orientation (degrees) of the deforming bone against the
+    helper it follows, plus the largest movement between two frames in car space.
+    """
+    arm = root["apx_char"]
+    mapping = character.mapping_of(arm)
+    helpers = binding.helpers_of(root)
+    rig = helpers["root"].parent
+    scene = context.scene
+    current = scene.frame_current
+    out, previous = {}, {}
+    limbs = [n for n in ("hand_L", "hand_R", "foot_L", "foot_R") if n in helpers]
+    for frame in range(start, end + 1):
+        scene.frame_set(frame)
+        depsgraph = context.evaluated_depsgraph_get()
+        ev, car = arm.evaluated_get(depsgraph), rig.evaluated_get(depsgraph)
+        body = (car.matrix_world @ car.pose.bones["MCH_Body"].matrix).inverted()
+        for limb in limbs:
+            name = mapping.roles[limb]
+            name = f"ORG-{name}" if f"ORG-{name}" in ev.pose.bones else name
+            bone = ev.matrix_world @ ev.pose.bones[name].matrix
+            target = helpers[limb].evaluated_get(depsgraph).matrix_world
+            error = (bone.translation - target.translation).length * 100
+            control = maps.RIGIFY_CONTROLS[limb] if mapping.family == "RIGIFY" else mapping.roles[limb]
+            twist = (ev.matrix_world @ ev.pose.bones[control].matrix).to_quaternion().rotation_difference(
+                target.to_quaternion()).angle
+            local = body @ bone.translation
+            step = (local - previous[limb]).length * 100 if limb in previous else 0.0
+            previous[limb] = local
+            row = out.setdefault(limb, {"max_cm": 0.0, "mean_cm": 0.0, "max_deg": 0.0, "max_step_cm": 0.0})
+            row["max_cm"] = max(row["max_cm"], error)
+            row["mean_cm"] += error / (end - start + 1)
+            row["max_deg"] = max(row["max_deg"], math.degrees(min(twist, 2 * math.pi - twist)))
+            row["max_step_cm"] = max(row["max_step_cm"], step)
+    scene.frame_set(current)
+    return {limb: {k: round(v, 2) for k, v in row.items()} for limb, row in out.items()}

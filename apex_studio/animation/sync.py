@@ -79,6 +79,8 @@ def sample_rows(context, col, start, end):
         row["handbrake"] = max(row["handbrake"], ev.pose.bones["CTRL_Handbrake"].location.z / 0.3)
         row["lever"] = tuple(ev.pose.bones[n].rotation_euler.y for n in ("MCH_Shift_Roll", "MCH_Shift_Pitch")
                              if n in ev.pose.bones)
+        steering_wheel = ev.pose.bones.get("MCH_SteeringWheel")
+        row["wheel_angle"] = steering_wheel.rotation_euler[1] if steering_wheel else row["steer"] * 14.0
         rows.append(row)
     scene.frame_set(current)
     return rows

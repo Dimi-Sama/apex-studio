@@ -2,8 +2,10 @@
 """Turn the car's animation into driver actions, and bake them to ordinary keys."""
 import hashlib
 import json
+import math
 
 import bpy
+import numpy as np
 from mathutils import Quaternion
 
 from ..animation import keys, sync
@@ -11,7 +13,7 @@ from ..core import scene as vscene
 from ..rigging import interior
 from . import binding, events
 
-GENERATED = binding.WEIGHTS + binding.MOTION
+GENERATED = tuple(n for n in binding.WEIGHTS if n != "w_reach") + binding.MOTION + binding.STEER
 
 
 def vehicle_of(context, root):
@@ -51,7 +53,8 @@ def generate(context, root, start, end, rows=None):
     frames = [r["frame"] for r in rows]
     times = [(f - frames[0]) / fps for f in frames]
     _speed, accel = sync._kinematics(rows, fps)
-    gain = data["options"]["lean_gain"]
+    options = data["options"]
+    gain = options["lean_gain"]
     motion = events.body_motion(times, [r["position"] for r in rows], [r["heading"] for r in rows], accel,
                                 [r["steer"] for r in rows], gain)
     tracks = dict(zip(("lean_roll", "lean_pitch", "look_yaw", "look_pitch"),
@@ -63,7 +66,8 @@ def generate(context, root, start, end, rows=None):
             times, [r["lever"] for r in rows], [int(round(r["gear_res"])) for r in rows],
             [r["clutch_res"] for r in rows], [max(r["brake_res"], r["brake_auto"]) for r in rows],
             [r["handbrake"] for r in rows], manual=kind in ("manual", "sequential"),
-            has_lever="knob" in data["controls"])
+            has_lever="knob" in data["controls"], reach=options.get("shift_reach", 0.3),
+            hold=options.get("shift_hold", 0.12), back=options.get("shift_return", 0.35))
         if "handbrake" not in data["controls"]:
             limbs["handbrake"] *= 0.0
         for name, key in (("knob", "w_knob"), ("handbrake", "w_handbrake"), ("brake", "w_brake"),
@@ -72,7 +76,23 @@ def generate(context, root, start, end, rows=None):
         for key, (roll, pitch) in data.get("shift_lean", {}).items():
             tracks["lean_roll"] = tracks["lean_roll"] + limbs[key] * roll
             tracks["lean_pitch"] = tracks["lean_pitch"] + limbs[key] * pitch
-        counts = {"shifts": len(events.intervals(limbs["knob"] > 0.5, times)),
+        style = options.get("steering_style", "REGRIP")
+        regrips = 0
+        if style == "REGRIP" and any("wheel_angle" in r for r in rows):
+            shift = data["shift_hand"]
+            away = {shift: np.maximum(limbs["knob"], limbs["handbrake"])}
+            for side in "LR":  # a hand that rests elsewhere never holds the wheel
+                one = options.get("hands") in ("ONE", "SILL")
+                if one and f"wheel_{side}" not in binding.helpers_of(root):
+                    away[side] = np.ones(len(times))
+            hands = events.regrip(times, [r["wheel_angle"] for r in rows],
+                                  math.radians(options["steer_limit"]), away)
+            for side in "LR":
+                tracks[f"turn_{side}"] = hands[side]["turn"]
+                tracks[f"lift_{side}"] = hands[side]["lift"]
+            tracks["keyed_wheel"] = np.ones(len(times))
+            regrips = hands["count"]
+        counts = {"regrips": regrips, "shifts": len(events.intervals(limbs["knob"] > 0.5, times)),
                   "brake": len(events.intervals(limbs["brake"] > 0.5, times)),
                   "clutch": len(events.intervals(limbs["clutch"] > 0.5, times)),
                   "handbrake": len(events.intervals(limbs["handbrake"] > 0.5, times))}
@@ -80,6 +100,10 @@ def generate(context, root, start, end, rows=None):
         tracks["look_yaw"] = tracks["look_yaw"] * 0.3
     for name, values in tracks.items():
         keys.write(root, keys.channel_path(name), frames, [float(v) for v in values])
+    for name in ("turn_L", "turn_R", "lift_L", "lift_R", "keyed_wheel"):
+        if name not in tracks and name in root:
+            keys.remove(root, {keys.channel_path(name)}.__contains__)
+            root[name] = 0.0
     root["apx_signature"] = json.dumps([start, end, signature(col, start, end)])
     root.update_tag()
     context.scene.frame_set(context.scene.frame_current)
