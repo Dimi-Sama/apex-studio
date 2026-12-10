@@ -128,7 +128,7 @@ def _build_spec(key, slot_name, mat, category, group, load_texture, paint):
     spec = MaterialSpec(key, category=category, source=f"{slot_name} <{mat.parent.split(chr(92))[-1]}>")
     base = {"chrome": (0.85, 0.85, 0.86), "metal": (0.45, 0.45, 0.46), "rubber": (0.02,) * 3,
             "tyre": (0.015,) * 3, "disc": (0.25,) * 3, "black": (0.004,) * 3,
-            "leather": (0.03,) * 3, "plastic": (0.03,) * 3}.get(category, (0.35,) * 3)
+            "leather": (0.03,) * 3, "plastic": (0.03,) * 3, "carbon": (0.012,) * 3}.get(category, (0.35,) * 3)
     spec.roughness = {"chrome": 0.06, "metal": 0.35, "rubber": 0.8, "tyre": 0.85, "plastic": 0.45,
                       "leather": 0.55, "fabric": 0.9, "paint": 0.35, "rim": 0.3, "glass": 0.02,
                       "lens": 0.1, "disc": 0.4, "carbon": 0.25, "mirror": 0.02}.get(category, 0.5)
@@ -271,6 +271,16 @@ class _Loader:
                 category = "lens"
         elif category == "emissive":
             category = "plastic"
+        if lamp and category == "lens" and not group:
+            # coloured lamp lenses are what visibly lights up at the rear
+            colour = _param(mat, "GlassColor", "GlassColor0ColorParam")
+            if isinstance(colour, tuple):
+                r, g, b = (float(c) for c in colour[:3])
+                if r > 0.15 and b < r * 0.3:
+                    if g < r * 0.12:
+                        group = "tail" if centre[1] > 0 else ""
+                    elif g < r * 0.7:
+                        group = "indicator_l" if centre[0] > 0 else "indicator_r"
         key = f"{base_name}"
         if group:
             key += f"@{group}"

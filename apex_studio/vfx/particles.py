@@ -13,8 +13,8 @@ import numpy as np
 
 KINDS = {
     # rate: particles per frame at full strength; rise: m/s^2 (negative = gravity)
-    "SMOKE": dict(rate=16.0, life=2.2, size0=0.28, size1=1.35, rise=0.32, drag=2.0, speed=1.2, spread=1.1,
-                  turbulence=0.3, color=(0.80, 0.80, 0.82), opacity=0.42, shape="PUFF"),
+    "SMOKE": dict(rate=11.0, life=2.0, size0=0.22, size1=1.15, rise=0.32, drag=2.0, speed=1.2, spread=1.1,
+                  turbulence=0.35, color=(0.80, 0.80, 0.82), opacity=0.24, shape="PUFF"),
     "DUST": dict(rate=5.0, life=1.6, size0=0.12, size1=0.7, rise=0.12, drag=2.0, speed=1.6, spread=1.2,
                  turbulence=0.18, color=(0.42, 0.30, 0.18), opacity=0.30, shape="PUFF"),
     "SPRAY": dict(rate=14.0, life=0.7, size0=0.03, size1=0.16, rise=-5.0, drag=1.0, speed=3.5, spread=1.3,
@@ -316,7 +316,7 @@ def material(name, params, style, volumetric=False):
         mix.inputs[7].default_value = color
         g.put(emission.inputs["Color"], mix.outputs[2])
         soft = g.math("POWER", core, 1.8)
-        grain = g.math("MULTIPLY_ADD", g.math("SUBTRACT", noise(7.0, 5.0), 0.5), 2.2, 1.0)
+        grain = g.math("MULTIPLY_ADD", g.math("SUBTRACT", noise(5.0, 5.0), 0.5), 4.5, 1.0)
         alpha = g.math("MULTIPLY", g.math("MULTIPLY", soft, g.math("MAXIMUM", grain, 0.0)),
                        g.math("MULTIPLY", fade, params["opacity"]))
     transparent = g.add("ShaderNodeBsdfTransparent")

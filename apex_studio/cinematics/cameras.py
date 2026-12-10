@@ -192,6 +192,11 @@ def studio(context, floor=True, wet=False, hdri="", brightness=1.0):
         obj.location = location
         obj.rotation_euler = Vector(location).to_track_quat("Z", "Y").to_euler()
         col.objects.link(obj)
+    sun = bpy.data.lights.new("APX_sun", "SUN")  # keeps cars lit when they drive away
+    sun.energy, sun.angle = 1.1 * brightness, 0.2
+    obj = bpy.data.objects.new(sun.name, sun)
+    obj.rotation_euler = (0.75, 0.0, 0.7)
+    col.objects.link(obj)
     if floor:
         mesh = bpy.data.meshes.new("APX_Floor")
         r = 250

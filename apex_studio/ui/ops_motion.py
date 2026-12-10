@@ -153,7 +153,8 @@ class APEX_OT_vfx(ApexOperator, bpy.types.Operator):
     needs = "RIG"
 
     effect: EnumProperty(items=[("PARTICLES", "Tyre Effect", ""), ("FLAME", "Exhaust Flames", ""),
-                                ("HEAT", "Brake Heat", ""), ("SPEED", "Speed Lines", "")])
+                                ("HEAT", "Brake Heat", ""), ("SPEED", "Speed Lines", ""),
+                                ("BEAMS", "Headlight Beams", "")])
 
     def run(self, context):
         col = vehicle(context)
@@ -179,6 +180,8 @@ class APEX_OT_vfx(ApexOperator, bpy.types.Operator):
         elif self.effect == "HEAT":
             peak = effects.build_brake_heat(context, col, start, end, v.heat_gain)
             self.report({"INFO"}, f"Peak disc heat {peak:.0%}")
+        elif self.effect == "BEAMS":
+            effects.build_headlights(context, col)
         else:
             effects.build_speed_lines(context, col, seed=v.vfx_seed)
 

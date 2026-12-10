@@ -17,7 +17,7 @@ PAINT_FINISHES = {
 }
 
 
-LAMP_POWER = {"head": 3.0, "high": 5.0, "drl": 2.5, "tail": 1.6, "brake": 1.8, "reverse": 2.0,
+LAMP_POWER = {"head": 3.0, "high": 5.0, "drl": 2.5, "tail": 2.5, "brake": 3.0, "reverse": 2.0,
               "fog": 2.5, "indicator_l": 2.0, "indicator_r": 2.0, "interior": 0.8, "dash": 0.8}
 
 
@@ -188,6 +188,15 @@ def build(material, spec, images):
             colour = texture
     elif colour is None:
         colour = t.rgb(spec.base_color, "APX_Color")
+    if spec.category == "carbon" and base_node is None:  # twill weave in UV space
+        weave = t.add("ShaderNodeTexChecker")
+        weave.inputs["Scale"].default_value = 400.0
+        weave.inputs["Color1"].default_value = (1.0, 1.0, 1.0, 1.0)
+        weave.inputs["Color2"].default_value = (3.2, 3.2, 3.2, 1.0)
+        uv_node = t.add("ShaderNodeUVMap")
+        uv_node.uv_map = spec.uv_map
+        t.link(uv_node.outputs[0], weave.inputs["Vector"])
+        colour = t.mix(1.0, colour, weave.outputs["Color"], "MULTIPLY")
     if paintable:
         colour = t.mix(1.0, colour, (1.0, 1.0, 1.0), "MULTIPLY", name="APX_Recolor")
 

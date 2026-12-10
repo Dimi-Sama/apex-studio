@@ -6,6 +6,7 @@ from pathlib import Path
 import bpy
 from bpy.props import EnumProperty, IntProperty, StringProperty
 
+from ..core import duplicate
 from ..core import scene as vscene
 from ..core.vehicle import WHEEL_KEYS
 from ..materials import pbr
@@ -22,6 +23,16 @@ def vehicle(context):
 
 def selected_parts(context, col):
     return [o for o in context.selected_objects if o.type == "MESH" and o.get("apx_id") == col["apx_id"]]
+
+
+class APEX_OT_duplicate(ApexOperator, bpy.types.Operator):
+    bl_idname = "apex.duplicate"
+    bl_label = "Duplicate Vehicle"
+    bl_description = "Independent copy: own rig, materials, animation and style (effects are not copied)"
+    needs = "VEHICLE"
+
+    def run(self, context):
+        duplicate.duplicate(context, vehicle(context))
 
 
 class APEX_OT_rig(ApexOperator, bpy.types.Operator):
@@ -251,6 +262,6 @@ class APEX_OT_style(ApexOperator, bpy.types.Operator):
         self.report({"INFO"}, f"{settings.style.title()}: {count} material slots")
 
 
-CLASSES = (APEX_OT_rig, APEX_OT_unrig, APEX_OT_assign, APEX_OT_pivot, APEX_OT_hinge_axis, APEX_OT_exhaust,
+CLASSES = (APEX_OT_duplicate, APEX_OT_rig, APEX_OT_unrig, APEX_OT_assign, APEX_OT_pivot, APEX_OT_hinge_axis, APEX_OT_exhaust,
            APEX_OT_mapping_save, APEX_OT_mapping_load, APEX_OT_factory_paint, APEX_OT_restore_materials,
            APEX_OT_repair_textures, APEX_OT_style)

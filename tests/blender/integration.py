@@ -250,6 +250,46 @@ def _():
     style.apply(bpy.context, a, "REALISTIC")
 
 
+@check("duplicated vehicle is independent")
+def _():
+    col = cars["a"]
+    from apex_studio.core import duplicate
+
+    presets.clear_animation(col)
+    presets.apply(bpy.context, col, "CRUISE", 1)
+    twin = duplicate.duplicate(bpy.context, col)
+    assert twin["apx_id"] != col["apx_id"]
+    ra, rb = vscene.rig_of(col), vscene.rig_of(twin)
+    assert ra != rb and rb.animation_data.action != ra.animation_data.action
+    frame(100)
+    assert abs(ra.pose.bones["CTRL_Master"].location.y - rb.pose.bones["CTRL_Master"].location.y) < 1e-5
+    assert abs(rb.matrix_world.translation.x - ra.matrix_world.translation.x - 2.5) < 1e-5
+    mats = lambda c: {o.active_material for o in vscene.objects(c)}
+    assert not mats(col) & mats(twin)
+    assert len(vscene.objects(twin)) == len(vscene.objects(col))
+    presets.clear_animation(twin)
+    frame(100)
+    assert ra.pose.bones["CTRL_Master"].location.length > 5 > rb.pose.bones["CTRL_Master"].location.length
+
+
+@check("headlight beams follow the light channel")
+def _():
+    col = cars["a"]
+    assert effects.build_headlights(bpy.context, col) == 2
+    assert effects.build_headlights(bpy.context, col) == 2
+    beams = [o for o in col.all_objects if o.get("apx_vfx") == "headlight"]
+    assert len(beams) == 2
+    rig = vscene.rig_of(col)
+    presets.clear_animation(col)
+    rig["lights_head"] = 1.0
+    rig.update_tag()
+    frame(2)
+    assert all(o.data.energy > 50 for o in beams)
+    forward = -(beams[0].matrix_world.to_3x3() @ Vector((0, 0, 1)))
+    assert forward.y < -0.95, forward
+    effects.clear_all(col)
+
+
 @check("undo restores the previous state")
 def _():
     col = cars["a"]

@@ -59,7 +59,7 @@ def remove(col, kind):
 
 
 def clear_all(col):
-    total = sum(remove(col, kind) for kind in ("particles", "skid", "flame", "speedlines"))
+    total = sum(remove(col, kind) for kind in ("particles", "skid", "flame", "speedlines", "headlight"))
     rig = vscene.rig_of(col)
     if rig is not None:
         keys.remove(rig, lambda p: p in ('["exhaust_flame_auto"]', '["brake_heat_auto"]'))
@@ -438,6 +438,53 @@ def build_flames(context, col, start=None, end=None, auto=True, length=0.55, rad
         created += 1
     rig.update_tag()
     return created
+
+
+# ---- headlight beams ---------------------------------------------------------
+
+def build_headlights(context, col, power=120.0):
+    """Spot lights in front of the headlamps, driven by the light channels."""
+    rig = vscene.rig_of(col)
+    if rig is None:
+        raise ValueError("Create the rig first.")
+    remove(col, "headlight")
+    lamps = [o for o in vscene.objects(col) if o.get("apx_light") in ("head", "high")]
+    context.view_layer.update()
+    points = [vscene.world_points(o) for o in lamps]
+    rest = rig.matrix_world @ rig.pose.bones["MCH_Body"].matrix @ rig.data.bones["MCH_Body"].matrix_local.inverted()
+    data = vscene.get_data(col)
+    lo, hi = data["bounds"]
+    positions = []
+    for side in (1, -1):
+        half = [rest.inverted() @ Vector(v) for cloud in points for v in cloud]
+        half = [v for v in half if v.x * side > 0.2]
+        if half:
+            centre = sum(half, Vector()) / len(half)
+            front = min(v.y for v in half)
+            positions.append(Vector((centre.x, front - 0.03, centre.z)))
+        else:  # no lamp meshes known: estimate from the body size
+            positions.append(Vector((side * hi[0] * 0.65, lo[1] + 0.1, hi[2] * 0.5)))
+    bone = rig.data.bones["MCH_Body"]
+    parent_inverse = (rig.matrix_world @ bone.matrix_local @ Matrix.Translation((0, bone.length, 0))).inverted()
+    for index, position in enumerate(positions):
+        light = bpy.data.lights.new(f"APX_headlight{index}.{col['apx_id']}", "SPOT")
+        light.color = (1.0, 0.94, 0.82)
+        light.spot_size, light.spot_blend, light.shadow_soft_size = 1.0, 0.6, 0.06
+        obj = bpy.data.objects.new(light.name, light)
+        obj["apx_vfx"] = "headlight"
+        _collection(col).objects.link(obj)
+        obj.parent, obj.parent_type, obj.parent_bone = rig, "BONE", bone.name
+        obj.matrix_parent_inverse = parent_inverse
+        obj.location = position
+        obj.rotation_euler = (math.radians(-86), 0.0, 0.0)  # -Z of the lamp points forward, slightly down
+        fcurve = light.driver_add("energy")
+        for var_name, prop in (("a", "lights_head"), ("h", "lights_high")):
+            var = fcurve.driver.variables.new()
+            var.name, var.type = var_name, "SINGLE_PROP"
+            var.targets[0].id = rig
+            var.targets[0].data_path = f'["{prop}"]'
+        fcurve.driver.expression = f"{power:.1f}*max(a,h*2.5)"
+    return len(positions)
 
 
 # ---- brake heat ----------------------------------------------------------------

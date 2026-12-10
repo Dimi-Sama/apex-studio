@@ -119,6 +119,7 @@ class APEX_PT_vehicle(VehiclePanel, bpy.types.Panel):
             data = vscene.get_data(other)
             layout.operator("apex.select_vehicle", text=data.get("display_name", other.name),
                             icon="RADIOBUT_ON" if other == col else "RADIOBUT_OFF").vehicle = other["apx_id"]
+        layout.operator("apex.duplicate", icon="DUPLICATE")
         data = vscene.get_data(col)
         box = layout.box()
         lo, hi = data.get("bounds", [[0] * 3] * 2)
@@ -361,6 +362,7 @@ class APEX_PT_vfx(VehiclePanel, bpy.types.Panel):
         box.prop(rig, '["brake_heat"]', text="Manual Heat", slider=True)
         box.prop(v, "heat_gain")
         box.operator("apex.vfx_build", text="Heat From Braking").effect = "HEAT"
+        layout.operator("apex.vfx_build", text="Add Headlight Beams").effect = "BEAMS"
         layout.operator("apex.vfx_build", text="Add Stylized Speed Lines").effect = "SPEED"
         layout.operator("apex.vfx_clear", icon="TRASH")
 
