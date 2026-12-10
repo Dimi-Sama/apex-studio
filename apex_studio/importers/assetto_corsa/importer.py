@@ -195,6 +195,23 @@ def _wheel_def(asset, model, key, node_name):
     return WheelDef(key, tuple(float(v) for v in centre), radius, width, rim_radius, confidence, source)
 
 
+def normal_agreement(meshes):
+    """Share of triangles whose stored vertex normals match their real facing.
+    Near 1 for a normal model; protected mods with scrambled positions are near 0.3."""
+    agree = total = 0
+    for mesh in meshes:
+        if mesh.normals is None or not len(mesh.triangles):
+            continue
+        corners = mesh.positions[mesh.triangles]
+        face = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        stored = mesh.normals[mesh.triangles].mean(axis=1)
+        sizes = np.linalg.norm(face, axis=1) * np.linalg.norm(stored, axis=1)
+        valid = sizes > 1e-10
+        agree += int((np.abs((face[valid] * stored[valid]).sum(axis=1)) > 0.8 * sizes[valid]).sum())
+        total += int(valid.sum())
+    return agree / total if total > 500 else 1.0
+
+
 def load(car_dir, skin="", lod=0, include_collision=False):
     started = time.perf_counter()
     car_dir = Path(car_dir)
@@ -275,6 +292,9 @@ def load(car_dir, skin="", lod=0, include_collision=False):
 
     if not asset.meshes:
         raise kn5.Kn5Error("model contains no usable geometry")
+    if normal_agreement(asset.meshes) < 0.6:
+        raise kn5.Kn5Error("this mod's geometry is scrambled (a protected model): it cannot be used. "
+                           "Apex Studio does not undo protections.")
     for reason, n in sorted(dropped.items()):
         diag.info[f"Skipped ({reason})"] = n
 

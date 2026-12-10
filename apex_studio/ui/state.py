@@ -86,12 +86,21 @@ class ApexPreferences(bpy.types.AddonPreferences):
         items=[("1024", "1024 px", "Light on memory"), ("2048", "2048 px", "Balanced"),
                ("4096", "4096 px", "Full resolution where available")])
 
+    characters_path: bpy.props.StringProperty(
+        name="Character Folder", subtype="DIR_PATH",
+        description="Folder with your own character models (searched with its subfolders, never modified)")
+    textures_path: bpy.props.StringProperty(
+        name="Character Textures", subtype="DIR_PATH",
+        description="Where to look for textures a character file cannot find")
+
     def draw(self, context):
         col = self.layout.column()
         col.prop(self, "library_path")
         col.prop(self, "ac_path")
         col.prop(self, "fh6_path")
         col.prop(self, "max_texture")
+        col.prop(self, "characters_path")
+        col.prop(self, "textures_path")
 
 
 def register():

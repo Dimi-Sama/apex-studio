@@ -29,6 +29,8 @@ CARS = {
     "FH6": ["MAZ_Miata_94", "ACU_Integra_23", "TOY_34_SupraMkIV_95", "BMW_E46M3_05", "FER_F40_87",
             "JEE_Wrangler_12", "LAM_Countach_88"],
 }
+# mods with scrambled geometry: the right result is a refusal
+PROTECTED = {"bksy_nissan_skyline_r34_vspec", "bmw_m2_g87_mlz"}
 report, failures = [], []
 
 
@@ -77,14 +79,18 @@ for game, cars in CARS.items():
             timed(row, "restore_s", lambda: style.apply(bpy.context, col, "REALISTIC"))
             if row["validate"] or errors or row["unloaded_images"] > 1:
                 failures.append(car)
+            if car in PROTECTED:
+                failures.append(f"{car} (should have been refused)")
         except Exception as exc:
             row["error"] = f"{type(exc).__name__}: {exc}"
-            failures.append(car)
+            if car not in PROTECTED or "scrambled" not in row["error"]:
+                failures.append(car)
         report.append(row)
         print("CAR " + json.dumps(row))
 
 out = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else ""
 if out:
     Path(out).write_text(json.dumps(report, indent=1))
-print(f"REAL: {len(report) - len(failures)}/{len(report)} clean; problems: {failures}")
+print(f"REAL: {len(report) - len(failures)}/{len(report)} as expected "
+      f"({len(PROTECTED)} protected mods refused); problems: {failures}")
 sys.exit(1 if failures else 0)

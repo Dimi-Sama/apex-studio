@@ -421,8 +421,10 @@ def build(col, context, previous=None):
     vscene.set_data(col, data)
     if col.get("apx_anchors") and vscene.get_data(col).get("anchors"):
         interior.create_anchors(col, context)
-    return rig, warnings
+    from ..driver_studio import binding
 
+    binding.reattach(context, col)
+    return rig, warnings
 
 def slider_value(rig, name):
     return rig.pose.bones[name].location.z / SLIDER if name in rig.pose.bones else 0.0

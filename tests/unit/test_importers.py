@@ -105,5 +105,24 @@ class FinerLodTest(unittest.TestCase):
         self.assertEqual(_finer_lod(proxies, 1 << 4), 1 << 3)  # LOD3 present or not: next finer
         self.assertEqual(_finer_lod(NS(meshes=[NS(lod_flags=0b1)]), 1 << 1), 0b1)  # LODS
 
+
+class ScrambledModelTest(unittest.TestCase):
+    def test_scrambled_positions_are_detected(self):
+        from apex_studio.core.vehicle import MeshData
+        from apex_studio.importers.assetto_corsa.importer import normal_agreement
+
+        side = 30
+        x, y = np.meshgrid(np.arange(side, dtype=float), np.arange(side, dtype=float))
+        points = np.column_stack((x.ravel(), y.ravel(), np.zeros(side * side)))
+        corner = (np.arange(side - 1)[None, :] + side * np.arange(side - 1)[:, None]).ravel()
+        triangles = np.vstack((np.column_stack((corner, corner + 1, corner + side)),
+                               np.column_stack((corner + 1, corner + side + 1, corner + side))))
+        normals = np.tile((0.0, 0.0, 1.0), (len(points), 1))
+        good = MeshData("plane", points, triangles, "", normals=normals)
+        self.assertGreater(normal_agreement([good]), 0.99)
+        noise = np.random.default_rng(1).normal(0, 0.8, points.shape)
+        bad = MeshData("noise", points + noise, triangles, "", normals=normals)
+        self.assertLess(normal_agreement([bad]), 0.6)
+
 if __name__ == "__main__":
     unittest.main()

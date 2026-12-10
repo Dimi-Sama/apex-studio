@@ -16,25 +16,27 @@ def _no_outline_update(obj, context):
 def register():
     import bpy
 
-    from .ui import ops_garage, ops_motion, ops_sound, ops_vehicle, panels, properties, state
+    from .ui import ops_driver, ops_garage, ops_motion, ops_sound, ops_vehicle, panels, properties, state
 
     state.register()
     bpy.utils.register_class(state.ApexPreferences)
     properties.register()
     bpy.types.Object.apex_no_outline = bpy.props.BoolProperty(
         name="No Outline on This Part", update=_no_outline_update)
-    for module in (ops_garage, ops_vehicle, ops_motion, panels, ops_sound):
+    for module in (ops_garage, ops_vehicle, ops_motion, panels, ops_sound, ops_driver):
         for cls in module.CLASSES:
             bpy.utils.register_class(cls)
+    bpy.types.Scene.apex_driver = bpy.props.PointerProperty(type=ops_driver.ApexDriver)
 
 
 def unregister():
     import bpy
 
-    from .ui import ops_garage, ops_motion, ops_sound, ops_vehicle, panels, properties, state
+    from .ui import ops_driver, ops_garage, ops_motion, ops_sound, ops_vehicle, panels, properties, state
 
     ops_motion.stop_capture()
-    for module in (ops_sound, panels, ops_motion, ops_vehicle, ops_garage):
+    del bpy.types.Scene.apex_driver
+    for module in (ops_driver, ops_sound, panels, ops_motion, ops_vehicle, ops_garage):
         for cls in reversed(module.CLASSES):
             bpy.utils.unregister_class(cls)
     del bpy.types.Object.apex_no_outline
