@@ -17,6 +17,10 @@ PAINT_FINISHES = {
 }
 
 
+LAMP_POWER = {"head": 3.0, "high": 5.0, "drl": 2.5, "tail": 1.6, "brake": 1.8, "reverse": 2.0,
+              "fog": 2.5, "indicator_l": 2.0, "indicator_r": 2.0, "interior": 0.8, "dash": 0.8}
+
+
 def cache_dir():
     try:
         base = Path(bpy.utils.extension_path_user(__package__.rsplit(".", 1)[0], path="cache", create=True))
@@ -288,7 +292,7 @@ def build(material, spec, images):
         # strength comes from the object, so one material serves any rig state
         attr = t.add("ShaderNodeAttribute", "APX_Lit", attribute_type="OBJECT", attribute_name="apx_lit")
         sock("Emission Color").default_value = (*spec.emissive, 1.0)
-        t.link(t.math("MULTIPLY", attr.outputs["Fac"], t.value(6.0, "APX_LightPower")), sock("Emission Strength"))
+        t.link(t.math("MULTIPLY", attr.outputs["Fac"], t.value(LAMP_POWER.get(spec.light_group, 2.0), "APX_LightPower")), sock("Emission Strength"))
     elif max(spec.emissive) > 0.05:
         sock("Emission Color").default_value = (*spec.emissive, 1.0)
         sock("Emission Strength").default_value = 0.6
