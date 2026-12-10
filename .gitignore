@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+dist/
+*.blend
+*.blend1
+test_output/
+*.kn5
+*.modelbin
+*.swatchbin
+*.carbin
+*.dds
+*.png
+*.apxrec
+.venv/
