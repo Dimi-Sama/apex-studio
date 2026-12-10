@@ -351,8 +351,8 @@ class APEX_OT_driver_camera(DriverOperator, bpy.types.Operator):
         context.scene.camera = camera
 
 
-class APEX_OT_driver_anchors(DriverOperator, bpy.types.Operator):
-    bl_idname = "apex.driver_anchors"
+class APEX_OT_driver_targets(DriverOperator, bpy.types.Operator):
+    bl_idname = "apex.driver_targets"
     bl_label = "Show Anchors"
     bl_description = "Show or hide the grip, pole and foot targets so they can be moved"
 
@@ -587,7 +587,7 @@ class APEX_PT_corrections(Panel, bpy.types.Panel):
         if root is None:
             layout.label(text="Seat the character first.", icon="INFO")
             return
-        layout.operator("apex.driver_anchors", icon="HIDE_OFF")
+        layout.operator("apex.driver_targets", icon="HIDE_OFF")
         names = binding.helpers_of(root)
         grid = layout.grid_flow(columns=2, align=True)
         for name, label in (("grip_L", "Left Grip"), ("grip_R", "Right Grip"), ("elbow_L", "Left Elbow"),
@@ -636,6 +636,6 @@ CLASSES = (ApexCharacterItem, ApexDriver, APEX_OT_char_refresh, APEX_OT_char_imp
            APEX_OT_map_role, APEX_OT_map_reset, APEX_OT_map_file, APEX_OT_driver_assign, APEX_OT_driver_release,
            APEX_OT_driver_animate, APEX_OT_driver_clear, APEX_OT_driver_bake, APEX_OT_driver_accessory,
            APEX_OT_driver_check, APEX_OT_driver_camera,
-           APEX_OT_driver_anchors, APEX_OT_driver_anchor_select, APEX_OT_driver_corrections, APEX_OT_driver_reach,
+           APEX_OT_driver_targets, APEX_OT_driver_anchor_select, APEX_OT_driver_corrections, APEX_OT_driver_reach,
            APEX_OT_driver_contacts, APEX_UL_characters, APEX_PT_driver, APEX_PT_seating,
            APEX_PT_driving, APEX_PT_corrections, APEX_PT_driver_diag)
