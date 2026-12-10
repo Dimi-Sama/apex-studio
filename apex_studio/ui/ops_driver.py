@@ -72,12 +72,27 @@ class ApexDriver(bpy.types.PropertyGroup):
     lean_gain: FloatProperty(name="Body Motion", default=1.0, min=0.0, max=3.0)
     grip_fingers: BoolProperty(name="Curl Fingers", default=True)
     share_seat: BoolProperty(name="Allow Shared Seat", default=False)
+    steering_style: EnumProperty(name="Steering", items=[
+        ("REGRIP", "Hand over Hand", "Hands let go and take the wheel again on large turns"),
+        ("FIXED", "Fixed Grip", "Hands stay put; past the turn limit the rim slides under them")])
+    grip_offset_L: FloatProperty(name="Left Grip", min=-40.0, max=40.0, description="Degrees along the rim")
+    grip_offset_R: FloatProperty(name="Right Grip", min=-40.0, max=40.0, description="Degrees along the rim")
+    wrist_roll: FloatProperty(name="Wrist Roll", min=-45.0, max=45.0, description="Degrees")
+    curl: FloatProperty(name="Grip Strength", default=1.0, min=0.0, max=1.4, description="How far fingers close")
+    shift_reach: FloatProperty(name="Lead-in", default=0.3, min=0.1, max=1.0, subtype="TIME_ABSOLUTE",
+                               description="Seconds the hand takes to reach the lever")
+    shift_hold: FloatProperty(name="Hold", default=0.12, min=0.0, max=1.0, subtype="TIME_ABSOLUTE")
+    shift_return: FloatProperty(name="Return", default=0.35, min=0.1, max=1.0, subtype="TIME_ABSOLUTE")
+    arc_height: FloatProperty(name="Reach Arc", default=0.05, min=0.0, max=0.15, subtype="DISTANCE")
+    use_corrections: BoolProperty(name="Use Saved Corrections", default=True)
     role: EnumProperty(name="Role", items=[(r, r.replace("_", " ").title(), "") for r in maps.ROLES])
 
     def options(self):
         values = {**binding.DEFAULTS, **presets.options(self.seat, self.preset)}
         for name in ("recline", "grip_angle", "steer_limit", "lean_gain", "hands", "gaze", "head_tilt",
-                     "seat_forward", "seat_height", "seat_side", "adjust_seat", "shift_hand", "grip_fingers"):
+                     "seat_forward", "seat_height", "seat_side", "adjust_seat", "shift_hand", "grip_fingers",
+                     "steering_style", "grip_offset_L", "grip_offset_R", "wrist_roll", "curl", "shift_reach",
+                     "shift_hold", "shift_return", "arc_height"):
             values[name] = getattr(self, name)
         return values
 
@@ -220,7 +235,7 @@ class APEX_OT_driver_assign(DriverOperator, bpy.types.Operator):
         if old is not None:
             animated = old.get("apx_signature")
             binding.release(context, old)
-        root = binding.assign(context, col, arm, d.seat, d.options(), d.share_seat)
+        root = binding.assign(context, col, arm, d.seat, d.options(), d.share_seat, use_corrections=d.use_corrections)
         if animated:
             start, end, _signature = json.loads(animated)
             animate.generate(context, root, start, end)
@@ -336,6 +351,91 @@ class APEX_OT_driver_camera(DriverOperator, bpy.types.Operator):
         context.scene.camera = camera
 
 
+class APEX_OT_driver_anchors(DriverOperator, bpy.types.Operator):
+    bl_idname = "apex.driver_anchors"
+    bl_label = "Show Anchors"
+    bl_description = "Show or hide the grip, pole and foot targets so they can be moved"
+
+    def run(self, context):
+        found = [o for n, o in binding.helpers_of(_bound(context)).items() if n.startswith(binding.ADJUSTABLE)]
+        hide = not found[0].hide_get()
+        for obj in found:
+            obj.hide_set(hide)
+            obj.show_in_front = True
+            obj.show_name = not hide
+
+
+class APEX_OT_driver_anchor_select(DriverOperator, bpy.types.Operator):
+    bl_idname = "apex.driver_anchor_select"
+    bl_label = "Select Anchor"
+    bl_description = "Select this target; move or rotate it to correct the pose"
+
+    anchor: bpy.props.StringProperty()
+
+    def run(self, context):
+        obj = binding.helpers_of(_bound(context)).get(self.anchor)
+        if obj is None:
+            raise ValueError("This character has no such target.")
+        if context.object and context.object.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+        for other in context.selected_objects:
+            other.select_set(False)
+        obj.hide_set(False)
+        obj.show_in_front = True
+        obj.select_set(True)
+        context.view_layer.objects.active = obj
+
+
+class APEX_OT_driver_corrections(DriverOperator, bpy.types.Operator):
+    bl_idname = "apex.driver_corrections"
+    bl_label = "Save Corrections"
+    bl_description = "Remember the moved targets for this character in this car model (stored on the character)"
+
+    reset: BoolProperty(name="Reset Pose")
+
+    def run(self, context):
+        root = _bound(context)
+        if self.reset:
+            binding.forget_corrections(context, root)
+            self.report({"INFO"}, "Targets back to the automatic pose")
+        else:
+            count = binding.save_corrections(context, root)
+            self.report({"INFO"}, f"{count} corrected targets saved; save the .blend to keep them")
+
+
+class APEX_OT_driver_reach(DriverOperator, bpy.types.Operator):
+    bl_idname = "apex.driver_reach"
+    bl_label = "Reach for Switch"
+    bl_description = "Key a hand going to a target you place (window switch, start button) at the current frame"
+
+    side: EnumProperty(name="Hand", items=[("L", "Left", ""), ("R", "Right", "")], default="R")
+
+    def run(self, context):
+        root = _bound(context)
+        new = f"reach_{self.side}" not in binding.helpers_of(root)
+        target = binding.add_reach(context, root, self.side)
+        fps = context.scene.render.fps / context.scene.render.fps_base
+        now = context.scene.frame_current
+        for offset, value in ((-0.5, 0.0), (0.0, 1.0), (0.3, 1.0), (0.85, 0.0)):
+            root["w_reach"] = value
+            root.keyframe_insert('["w_reach"]', frame=max(1, round(now + offset * fps)))
+        context.scene.frame_set(now)
+        if new:
+            self.report({"INFO"}, f"Move {target.name} onto the switch")
+
+
+class APEX_OT_driver_contacts(DriverOperator, bpy.types.Operator):
+    bl_idname = "apex.driver_contacts"
+    bl_label = "Measure Contacts"
+    needs = "RIG"
+
+    def run(self, context):
+        s = context.scene.apex
+        found = diagnostics.contacts(context, _bound(context), s.start, s.end)
+        self.report({"INFO"}, "Largest gap to target: " + ", ".join(
+            f"{limb} {row['max_cm']:.1f} cm" for limb, row in found.items()))
+
+
 class APEX_UL_characters(bpy.types.UIList):
     def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
         row = layout.row()
@@ -409,11 +509,23 @@ class APEX_PT_seating(Panel, bpy.types.Panel):
             column.prop(d, "grip_angle")
             column.prop(d, "steer_limit")
             layout.prop(d, "shift_hand")
+            layout.prop(d, "steering_style")
+            column = layout.column(align=True)
+            column.prop(d, "grip_offset_L")
+            column.prop(d, "grip_offset_R")
+            column.prop(d, "wrist_roll")
+            column.prop(d, "curl")
+            column = layout.column(align=True)
+            column.prop(d, "shift_reach")
+            column.prop(d, "shift_hold")
+            column.prop(d, "shift_return")
+            column.prop(d, "arc_height")
         column = layout.column(align=True)
         column.prop(d, "gaze")
         column.prop(d, "head_tilt")
         layout.prop(d, "grip_fingers")
         layout.prop(d, "share_seat")
+        layout.prop(d, "use_corrections")
         arm = d.character or character.armature_of(context.active_object)
         seated = arm is not None and binding.binding_of(arm, context.scene) is not None
         row = layout.row(align=True)
@@ -462,6 +574,37 @@ class APEX_PT_driving(Panel, bpy.types.Panel):
             row.operator("apex.driver_camera", text=kind.title()).kind = kind
 
 
+class APEX_PT_corrections(Panel, bpy.types.Panel):
+    bl_idname = "APEX_PT_corrections"
+    bl_label = "Hand and Foot Corrections"
+    bl_parent_id = "APEX_PT_driver"
+
+    def draw(self, context):
+        layout = self.layout
+        d = context.scene.apex_driver
+        arm = d.character or character.armature_of(context.active_object)
+        root = binding.binding_of(arm, context.scene) if arm else None
+        if root is None:
+            layout.label(text="Seat the character first.", icon="INFO")
+            return
+        layout.operator("apex.driver_anchors", icon="HIDE_OFF")
+        names = binding.helpers_of(root)
+        grid = layout.grid_flow(columns=2, align=True)
+        for name, label in (("grip_L", "Left Grip"), ("grip_R", "Right Grip"), ("elbow_L", "Left Elbow"),
+                            ("elbow_R", "Right Elbow"), ("knee_L", "Left Knee"), ("knee_R", "Right Knee"),
+                            ("rest_foot_L", "Left Foot"), ("rest_foot_R", "Right Foot"),
+                            ("press_foot_R", "Brake Foot"), ("press_foot_L", "Clutch Foot"),
+                            ("knob_L", "Gear Knob"), ("knob_R", "Gear Knob")):
+            if name in names:
+                grid.operator("apex.driver_anchor_select", text=label).anchor = name
+        row = layout.row(align=True)
+        row.operator("apex.driver_corrections", text="Save", icon="FILE_TICK")
+        row.operator("apex.driver_corrections", text="Reset Pose", icon="LOOP_BACK").reset = True
+        row = layout.row(align=True)
+        row.operator("apex.driver_reach", text="Left Hand Reach").side = "L"
+        row.operator("apex.driver_reach", text="Right Hand Reach").side = "R"
+
+
 class APEX_PT_driver_diag(Panel, bpy.types.Panel):
     bl_idname = "APEX_PT_driver_diag"
     bl_label = "Checks"
@@ -485,11 +628,14 @@ class APEX_PT_driver_diag(Panel, bpy.types.Panel):
         for line in warnings:
             layout.label(text=line, icon="ERROR")
         layout.operator("apex.driver_check")
+        layout.operator("apex.driver_contacts")
         layout.operator("apex.driver_accessory")
 
 
 CLASSES = (ApexCharacterItem, ApexDriver, APEX_OT_char_refresh, APEX_OT_char_import, APEX_OT_char_use,
            APEX_OT_map_role, APEX_OT_map_reset, APEX_OT_map_file, APEX_OT_driver_assign, APEX_OT_driver_release,
            APEX_OT_driver_animate, APEX_OT_driver_clear, APEX_OT_driver_bake, APEX_OT_driver_accessory,
-           APEX_OT_driver_check, APEX_OT_driver_camera, APEX_UL_characters, APEX_PT_driver, APEX_PT_seating,
-           APEX_PT_driving, APEX_PT_driver_diag)
+           APEX_OT_driver_check, APEX_OT_driver_camera,
+           APEX_OT_driver_anchors, APEX_OT_driver_anchor_select, APEX_OT_driver_corrections, APEX_OT_driver_reach,
+           APEX_OT_driver_contacts, APEX_UL_characters, APEX_PT_driver, APEX_PT_seating,
+           APEX_PT_driving, APEX_PT_corrections, APEX_PT_driver_diag)

@@ -1,5 +1,6 @@
 """Run: blender -b --factory-startup --python-exit-code 1 --python tests/blender/driver.py
 Driver Studio with original fixtures; no game or third-party files needed."""
+import math
 import sys
 import tempfile
 import traceback
@@ -348,6 +349,66 @@ def _():
     for name, values in before.items():
         now = dict(arm.pose.bones[name].items())
         assert all(now[k] == v for k, v in values.items() if isinstance(v, (int, float))), (name, values, now)
+
+
+@check("hand over hand: continuous, in contact, reproducible out of order")
+def _():
+    scene, col, rig, arm, root = seated()
+    frames = list(range(1, 97))
+    keys.write(rig, keys.channel_path("steering"), frames,
+               [max(-1.0, min(1.0, 1.4 * math.sin(f / 15.0))) for f in frames])
+    counts = animate.generate(bpy.context, root, 1, 96)
+    assert counts["regrips"] >= 4, counts
+    found = diagnostics.contacts(bpy.context, root, 1, 96)
+    for side in ("hand_L", "hand_R"):
+        assert found[side]["max_cm"] < 2.0 and found[side]["max_step_cm"] < 28.0, found[side]
+    order = (80, 5, 41, 96, 2)
+    first = {}
+    for f in order:
+        at(f)
+        first[f] = bone(arm, "mixamorig:LeftHand").translation.copy()
+    for f in reversed(order):
+        at(f)
+        assert (bone(arm, "mixamorig:LeftHand").translation - first[f]).length < 1e-5, f
+
+
+@check("moved and turned car keeps the hands on the wheel")
+def _():
+    scene, col, rig, arm, root = seated()
+    rig.location, rig.rotation_euler = (12.0, -7.0, 0.5), (0.0, 0.05, 1.9)
+    at(1)
+    assert max(error(arm, root, e) for e in ("hand_L", "hand_R")) < 0.02
+
+
+@check("corrections are saved, reapplied and reset")
+def _():
+    scene, col, rig, arm, root = seated()
+    grip = binding.helpers_of(root)["grip_L"]
+    base = grip.location.copy()
+    grip.location.x += 0.03
+    assert binding.save_corrections(bpy.context, root) == 1
+    binding.release(bpy.context, root)
+    root = binding.assign(bpy.context, col, arm)
+    assert abs(binding.helpers_of(root)["grip_L"].location.x - base.x - 0.03) < 1e-4
+    binding.forget_corrections(bpy.context, root)
+    assert (binding.helpers_of(root)["grip_L"].location - base).length < 1e-5
+    assert arm.data["apx_corrections"] == "{}"
+
+
+@check("reach target and release restore the fingers")
+def _():
+    scene, col, rig = fresh()
+    arm = fixtures.rigify()
+    before = {b.name: tuple(b.rotation_quaternion) for b in arm.pose.bones if b.name.startswith("f_")}
+    root = binding.assign(bpy.context, col, arm)
+    assert any(tuple(arm.pose.bones[n].rotation_quaternion) != v for n, v in before.items())
+    assert bpy.context.scene.apex_driver
+    bpy.context.scene.apex_driver.character = arm
+    scene.frame_set(30)
+    assert bpy.ops.apex.driver_reach(side="R") == {"FINISHED"}
+    assert "reach_R" in binding.helpers_of(root)
+    binding.release(bpy.context, root)
+    assert all(tuple(arm.pose.bones[n].rotation_quaternion) == v for n, v in before.items())
 
 
 class _Layout:
