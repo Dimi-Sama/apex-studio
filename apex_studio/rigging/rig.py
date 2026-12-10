@@ -361,12 +361,13 @@ class _Builder:
                         props=[("h", "brake_heat"), ("a", "brake_heat_auto")])
 
 
-def build(col, context):
-    """Create (or recreate) the rig of a vehicle. Returns (rig, warnings)."""
+def build(col, context, previous=None):
+    """Create (or recreate) the rig of a vehicle. Returns (rig, warnings).
+    `previous` is the result of an earlier `remove` whose animation to restore."""
     errors, warnings = check(col)
     if errors:
         raise RigError("\n".join(errors))
-    previous = remove(col)
+    previous = remove(col) or previous
     builder = _Builder(col, context)
     builder.layout()
     # hidden bone carrying the drift channel, between CTRL_Drift and everything under it
