@@ -93,7 +93,8 @@ class APEX_OT_path_draw(ApexOperator, bpy.types.Operator):
             return {"PASS_THROUGH"}
         closed = context.scene.apex_path.closed
         region = context.region
-        inside = region and 0 <= event.mouse_x - region.x < region.width and 0 <= event.mouse_y - region.y < region.height
+        inside = region and 0 <= event.mouse_x - region.x < region.width \
+            and 0 <= event.mouse_y - region.y < region.height
         if event.type == "LEFTMOUSE" and event.value == "PRESS":
             if not inside:
                 return {"PASS_THROUGH"}

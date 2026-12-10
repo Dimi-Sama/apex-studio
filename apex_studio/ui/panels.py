@@ -57,6 +57,8 @@ class APEX_PT_garage(Panel, bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         s = context.scene.apex
+        row = layout.row()
+        row.prop(context.scene.apex_look, "advanced", text="Advanced Mode", icon="PREFERENCES", toggle=True)
         layout.prop(s, "game", expand=True)
         status = state._status.get(s.game)
         box = layout.box()

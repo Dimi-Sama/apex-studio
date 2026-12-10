@@ -56,6 +56,14 @@ def add(kind, at, **values):
     assert bpy.ops.apex.path_event_add(kind=kind, at=at, **values) == {"FINISHED"}
 
 
+def _holder(cls, layout):
+    holder = type("Holder", (), {})()
+    holder.layout = layout
+    if hasattr(cls, "draw_vehicle"):
+        holder.draw_vehicle = lambda *a: cls.draw_vehicle(holder, *a)
+    return holder
+
+
 apex_studio.register()
 
 
@@ -176,6 +184,75 @@ def _():
     drive.detach_path(col)
     assert drive.PATH_CONSTRAINT not in rig.pose.bones["CTRL_Master"].constraints
     assert vscene.rig_of(col) is rig
+
+
+@check("paint presets stay on one car; preview render leaves the scene alone")
+def _():
+    from apex_studio.ui import ops_look
+
+    scene, col, rig, curve = fresh()
+    other = builder.build(fixtures.cabin_asset(False), bpy.context)
+    paint = {}
+    for key, one in (("a", col), ("b", other)):
+        paint[key] = [m for m in bpy.data.materials if m.get("apx_id") == one["apx_id"]
+                      and m.get("apx_category") == "paint"]
+    scene.apex.active_vehicle = col["apx_id"]
+    bpy.context.view_layer.objects.active = None
+
+    def colour(materials):
+        node = materials[0].node_tree.nodes.get("APX_Color") or materials[0].node_tree.nodes.get("APX_Recolor")
+        value = node.outputs[0].default_value if node.type == "RGB" else node.inputs[7].default_value
+        return [round(v, 3) for v in value][:3]
+
+    if paint["a"]:
+        before = colour(paint["b"])
+        assert bpy.ops.apex.paint_preset(index=6) == {"FINISHED"}
+        assert colour(paint["a"]) == [round(c, 3) for c in ops_look.PAINTS[6][1]], colour(paint["a"])
+        assert colour(paint["b"]) == before
+    inventory_ = (len(bpy.data.scenes), len(bpy.data.objects), len(bpy.data.lights), len(bpy.data.cameras),
+                  scene.camera)
+    assert bpy.ops.apex.vehicle_preview() == {"FINISHED"}
+    assert Path(scene.apex_look.last_preview).stat().st_size > 1000
+    after = (len(bpy.data.scenes), len(bpy.data.objects), len(bpy.data.lights), len(bpy.data.cameras), scene.camera)
+    assert inventory_ == after, (inventory_, after)
+    assert ops_look.swatch((0.5, 0.1, 0.1), "GLOSS") >= 0
+
+
+@check("engine audition renders a short, quiet file without playing in background")
+def _():
+    import numpy as np
+
+
+    scene, col, rig, curve = fresh()
+    scene.apex_look.rpm = 4200
+    assert bpy.ops.apex.engine_play() == {"FINISHED"}
+    path = Path(bpy.app.tempdir) / "apex_audition.wav"
+    import wave
+
+    with wave.open(str(path)) as f:
+        data = np.frombuffer(f.readframes(f.getnframes()), np.int16) / 32768
+        seconds = f.getnframes() / f.getframerate()
+    assert 2.9 < seconds < 3.2 and 0.02 < np.abs(data).max() <= 0.3, (seconds, np.abs(data).max())
+    assert bpy.ops.apex.engine_stop() == {"FINISHED"}
+
+
+@check("basic view hides technical panels, advanced shows them; all panels draw")
+def _():
+    from apex_studio.ui import ops_driver, ops_look, panels
+
+    class Layout:
+        def __getattr__(self, _name):
+            return lambda *a, **k: Layout()
+
+    scene, col, rig, curve = fresh()
+    assert not panels.APEX_PT_diagnostics.poll(bpy.context)
+    for advanced in (False, True):
+        scene.apex_look.advanced = advanced
+        for module in (panels, ops_look, ops_driver):
+            for cls in module.CLASSES:
+                if cls.__name__.startswith("APEX_PT"):
+                    cls.draw(_holder(cls, Layout()), bpy.context)
+    assert panels.APEX_PT_diagnostics.poll(bpy.context)
 
 
 for name, state_, detail in results:
