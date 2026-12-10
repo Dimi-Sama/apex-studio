@@ -18,11 +18,18 @@ class Layer:
     gain: float = 1.0
 
 
-def prepare(samples, rate, target_rate, rpm, load="on", place="exhaust", name="", normalise=True):
-    """A playable Layer from raw recorded frames."""
+def prepare(samples, rate, target_rate, rpm, load="on", place="exhaust", name="", normalise=True,
+            loop=None, crossfade=0.05):
+    """A playable Layer from raw recorded frames. `loop`: (start, end) seconds
+    of the part to repeat; end 0 means the end of the recording."""
+    if loop is not None:
+        first, last = int(max(0.0, loop[0]) * rate), int(loop[1] * rate) or len(samples)
+        samples = samples[first:last]
+        if len(samples) < rate // 20:
+            raise ValueError(f"{name}: the loop is shorter than 50 ms")
     mono = samples.mean(axis=1) if samples.ndim > 1 else samples
     mono = dsp.resample(np.asarray(mono, np.float32), rate, target_rate)
-    mono = dsp.seamless_loop(mono - float(mono.mean()), target_rate)
+    mono = dsp.seamless_loop(mono - float(mono.mean()), target_rate, crossfade)
     gain = 1.0
     if normalise:
         rms = float(np.sqrt(np.mean(mono ** 2)))

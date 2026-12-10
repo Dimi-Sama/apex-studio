@@ -405,6 +405,18 @@ def _():
     assert rig["gear_res"] == 4.0 and abs(rig["rpm_res"] - 5150) < 1 and abs(rig["throttle_res"] - 0.33) < 0.01
 
 
+@check("lever pivot can be moved")
+def _():
+    rig = vscene.rig_of(col)
+    bpy.context.view_layer.objects.active = rig
+    place = vscene.get_data(col)["movables"]["shifter"]["pivot"]
+    target = (rig.matrix_world.translation.x + place[0], rig.matrix_world.translation.y + place[1], place[2] - 0.03)
+    manual.set_pivot(col, "shifter", Vector(target))
+    assert abs(vscene.get_data(col)["movables"]["shifter"]["pivot"][2] - target[2]) < 1e-3
+    rig = vscene.rig_of(col)
+    assert abs((rig.matrix_world @ rig.data.bones["MCH_Shift_Pitch"].head_local).z - target[2]) < 1e-3
+
+
 for name, status, detail in results:
     print(f"{status} {name}")
     if detail:

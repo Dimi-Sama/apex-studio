@@ -21,7 +21,7 @@ from apex_studio.importers import builder  # noqa: E402
 from apex_studio.importers.assetto_corsa import importer as ac  # noqa: E402
 from apex_studio.importers.forza_horizon_6 import importer as fh  # noqa: E402
 from apex_studio.rigging import rig as rigging  # noqa: E402
-from apex_studio.sound_lab import bake, dsp, profiles, render  # noqa: E402
+from apex_studio.sound_lab import bake, dsp, render  # noqa: E402
 from apex_studio.vfx import effects  # noqa: E402
 from tests import render_util  # noqa: E402
 from tests.bl_common import AC_CARS, FH_MEDIA  # noqa: E402

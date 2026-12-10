@@ -221,6 +221,13 @@ class ProfileTest(unittest.TestCase):
             self.assertTrue(all(abs(dsp.loop_jump(la.data)) < 4 for la in layers))
             out = render.render(make_state(), profile, render.Settings(rate=RATE))
             self.assertIn("recordings", out.report["source"])
+            profile.layers[0].update(loop_start=0.5, loop_end=1.5, crossfade=0.1)
+            trimmed = custom.load(profile, RATE)[0][0]
+            self.assertAlmostEqual(len(trimmed.data) / RATE, 0.9, delta=0.01)
+            profile.layers[0].update(loop_end=0.51)
+            with self.assertRaises(ValueError):
+                custom.load(profile, RATE)
+            profile.layers[0].update(loop_start=0.0, loop_end=0.0)
             (Path(folder) / "demo_4000_on.wav").unlink()
             self.assertEqual(profile.missing_files(), ["demo_4000_on.wav"])
             with self.assertRaises(FileNotFoundError):

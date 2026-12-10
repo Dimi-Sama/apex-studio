@@ -52,7 +52,9 @@ def load(profile, rate, decode=None, normalise=True):
     for item in profile.layers:
         data, source_rate = _read(root / item["file"], decode)
         layer = sampler.prepare(data, source_rate, rate, item["rpm"], item.get("load", "on"),
-                                item.get("place", "exhaust"), item["file"], normalise)
+                                item.get("place", "exhaust"), item["file"], normalise,
+                                (float(item.get("loop_start", 0.0)), float(item.get("loop_end", 0.0))),
+                                float(item.get("crossfade", 0.05)))
         layer.gain *= float(item.get("gain", 1.0))
         layers.append(layer)
 
