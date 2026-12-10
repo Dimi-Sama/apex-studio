@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+* Driver Studio: import and map characters, seat drivers and passengers, drive
+  hands, feet, torso and head from the car, bake or release.
+* Mods with scrambled (protected) geometry are now refused. 0.1 and 0.2 listed
+  three such mods (nohesi G80, bksy R34, M2 G87) as working; they were not.
+
 ## 0.2.0
 * Moving interior: gear lever (H pattern, sequential, automatic) with boot,
   pedals, handbrake, side windows, pop-up lamps; driver attach points.

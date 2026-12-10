@@ -269,11 +269,11 @@ class APEX_OT_driver_bake(DriverOperator, bpy.types.Operator):
     def run(self, context):
         s = context.scene.apex
         roots = binding.bindings(context.scene) if self.everyone else [_bound(context)]
-        for root in roots:
-            if self.remove:
+        if self.remove:
+            for root in roots:
                 animate.unbake(context, root)
-            else:
-                animate.bake(context, root, s.start, s.end)
+        else:
+            animate.bake_all(context, roots, s.start, s.end)
 
 
 class APEX_OT_driver_accessory(DriverOperator, bpy.types.Operator):

@@ -10,7 +10,7 @@ Developed and tested on Blender 5.3.1, Linux
 
 ## Install
 
-Build (or use) `dist/apex_studio-0.2.0.zip`, then in Blender:
+Build (or use) `dist/apex_studio-0.3.0.zip`, then in Blender:
 **Edit > Preferences > Get Extensions > ⌄ > Install from Disk…**
 
 Open the 3D viewport sidebar (`N`) and pick the **Apex Studio** tab.
@@ -28,7 +28,8 @@ Then **Interior and Gearbox** for the lever, pedals and windows, and
 
 Guides: [user guide](docs/USER_GUIDE.md), [interior rig](docs/INTERIOR_RIG.md),
 [Sound Lab](docs/SOUND_LAB.md), [your own sounds](docs/AUDIO_PROFILES.md),
-[updating a 0.1 scene](docs/MIGRATION_0.2.md).
+[updating a 0.1 scene](docs/MIGRATION_0.2.md),
+[characters](docs/DRIVER_STUDIO.md).
 
 ## Develop
 

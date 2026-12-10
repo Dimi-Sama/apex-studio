@@ -3,6 +3,7 @@
 import hashlib
 import json
 
+import bpy
 from mathutils import Quaternion
 
 from ..animation import keys, sync
@@ -119,31 +120,43 @@ def _set_mute(arm, mute):
 
 def bake(context, root, start, end):
     """Write the result as keys on the character, in a copy of its action."""
-    arm = root.get("apx_char")
-    if arm is None:
-        raise ValueError("The character of this seat is gone.")
-    if root.get("apx_baked"):
-        unbake(context, root)
+    return bake_all(context, [root], start, end)
+
+
+def bake_all(context, roots, start, end):
+    """Bake several characters in one pass over the timeline."""
+    for root in roots:
+        if root.get("apx_char") is None:
+            raise ValueError("The character of this seat is gone.")
+        if root.get("apx_baked"):
+            unbake(context, root)
     scene = context.scene
-    current, names = scene.frame_current, _driven(arm)
+    current = scene.frame_current
     frames = list(range(start, end + 1))
-    pose, body = {n: [] for n in names}, []
+    jobs = [(root, root["apx_char"], _driven(root["apx_char"])) for root in roots]
+    pose = [{n: [] for n in names} for _root, _arm, names in jobs]
+    body = [[] for _ in jobs]
     for frame in frames:
         scene.frame_set(frame)
-        ev = arm.evaluated_get(context.evaluated_depsgraph_get())
-        body.append(ev.matrix_world.decompose())
-        for name in names:
-            bone = ev.pose.bones[name]
-            local = ev.convert_space(pose_bone=bone, matrix=bone.matrix, from_space="POSE", to_space="LOCAL")
-            pose[name].append(local.decompose())
+        depsgraph = context.evaluated_depsgraph_get()
+        for i, (_root, arm, names) in enumerate(jobs):
+            ev = arm.evaluated_get(depsgraph)
+            body[i].append(ev.matrix_world.decompose())
+            for name in names:
+                bone = ev.pose.bones[name]
+                local = ev.convert_space(pose_bone=bone, matrix=bone.matrix, from_space="POSE", to_space="LOCAL")
+                pose[i][name].append(local.decompose())
+    for i, (root, arm, names) in enumerate(jobs):
+        _store(context, root, arm, names, frames, body[i], pose[i])
     scene.frame_set(current)
+    return sum(len(names) for _root, _arm, names in jobs)
 
+
+def _store(context, root, arm, names, frames, body, pose):
     anim = arm.animation_data_create()
     original = anim.action
     baked = original.copy() if original else None
     if baked is None:
-        import bpy
-
         baked = bpy.data.actions.new(f"{arm.name}_ApexDrive")
     else:
         baked.name = f"{arm.name}_ApexDrive"
@@ -152,18 +165,16 @@ def bake(context, root, start, end):
     if baked.slots and anim.action_slot is None:
         anim.action_slot = baked.slots[0]
     transform = [list(arm.location), list(arm.rotation_euler), list(arm.rotation_quaternion), list(arm.scale)]
-    _write(arm, "", arm.rotation_mode, frames, body, scale=False)
+    _write(arm, "", arm.rotation_mode, frames, body)
     for name in names:
-        _write(arm, f'pose.bones["{name}"].', arm.pose.bones[name].rotation_mode, frames, pose[name], scale=False)
+        _write(arm, f'pose.bones["{name}"].', arm.pose.bones[name].rotation_mode, frames, pose[name])
     _set_mute(arm, True)
     root["apx_baked"] = json.dumps({"original": original.name if original else "", "action": baked.name,
-                                    "transform": transform, "range": [start, end]})
+                                    "transform": transform, "range": [frames[0], frames[-1]]})
     arm.update_tag()
-    scene.frame_set(current)
-    return len(names)
 
 
-def _write(obj, prefix, mode, frames, transforms, scale):
+def _write(obj, prefix, mode, frames, transforms):
     places = [t[0] for t in transforms]
     for axis in range(3):
         keys.write(obj, f"{prefix}location", frames, [p[axis] for p in places], index=axis)
@@ -191,8 +202,6 @@ def _write(obj, prefix, mode, frames, transforms, scale):
 
 def unbake(context, root):
     """Remove the baked action and go back to live constraints."""
-    import bpy
-
     arm = root.get("apx_char")
     stored = json.loads(root.get("apx_baked", "{}") or "{}")
     if arm is None or not stored:

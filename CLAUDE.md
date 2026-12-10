@@ -12,6 +12,7 @@ blender -b --factory-startup --python-exit-code 1 --python tests/blender/real_as
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/cars_v02.py -- OUT
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/audio_scenarios.py -- OUT
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/visual.py -- test_output/visual
+blender -b --factory-startup --python-exit-code 1 --python tests/blender/driver.py
 uvx ruff check .
 python3 tools/build.py
 ```
@@ -25,4 +26,5 @@ python3 tools/build.py
 * Sound and flames use the same backfire events.
 * Use relative imports inside `apex_studio` (it runs as `bl_ext.*`).
 * Claim a feature works only with a test or a recorded check.
+* Character files in `test_assets/` are read only and never committed.
 * Do not push or publish without the owner's permission.

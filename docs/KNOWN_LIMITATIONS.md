@@ -1,4 +1,7 @@
-# Known limitations (0.2.0)
+# Known limitations (0.3.0)
+
+Characters: see [DRIVER_STUDIO.md](DRIVER_STUDIO.md#limits). Mods with scrambled
+geometry are refused.
 
 ## Not validated
 * **No audio has been listened to.** Only numeric checks.

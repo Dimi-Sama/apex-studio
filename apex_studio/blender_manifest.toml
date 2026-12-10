@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "apex_studio"
-version = "0.2.0"
+version = "0.3.0"
 name = "Apex Studio"
 tagline = "Import, rig, animate and cel-shade cars from games you own"
 maintainer = "Apex Studio contributors"
