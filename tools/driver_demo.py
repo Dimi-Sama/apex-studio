@@ -223,6 +223,38 @@ def clip_two():
     apex_studio.register()
 
 
+def clip_path():
+    from apex_studio.animation import path_tools
+
+    scene, col, rig = new_scene("bmw_m3_e30")
+    seat_and_animate(col, person("Kafka"))
+    curve = path_tools.new_curve(bpy.context, col, [(0, 0, 0), (0, -25, 0), (12, -50, 0), (12, -80, 0)])
+    scene.apex.path, scene.apex.start = curve, 1
+    scene.apex_path.cruise, scene.apex_path.do_audio = 45.0, True
+    for kind, values in (("SPEED", {"at": 20, "speed": 70}), ("DRIFT", {"at": 35, "end": 60, "angle": 25}),
+                         ("BRAKE", {"at": 62, "end": 78, "speed": 20}), ("STOP", {"at": 92, "hold": 1.5})):
+        bpy.ops.apex.path_event_add(kind=kind, **values)
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "J_path.blend"), compress=True)  # audio needs a folder
+    t = time.perf_counter()
+    bpy.ops.apex.bake_everything()
+    print("DEMO path", scene.apex_path.report.replace("\n", " | "), f"in {time.perf_counter() - t:.1f} s")
+    global END
+    END = scene.apex.end
+    (x, y, z) = (0.0, 0.0, 0.0)
+    cam = render_util.camera((x + 5.5, y - 6.5, z + 2.4), (0.0, 0.0, 0.7), 40)
+    cam.parent = rig
+    cam.parent_type, cam.parent_bone = "BONE", "MCH_Body"
+    bone = rig.data.bones["MCH_Body"]
+    frame = bone.matrix_local.copy()
+    frame.translation = bone.tail_local
+    cam.matrix_parent_inverse = frame.inverted()
+    scene.camera = cam
+    render_view(scene, OUT / "J_path_bake_everything.mp4")
+    scene.camera = camera(col, rig, "DRIVER", *VIEWS["dash"])
+    render_view(scene, OUT / "J_path_driver.mp4")
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "J_path.blend"), compress=True)
+
+
 def benchmark():
     out = {}
     for count in (1, 2, 4):
@@ -240,8 +272,9 @@ def benchmark():
         row = {"seat_s": round(time.perf_counter() - t, 3), "seated": len(roots)}
         drive(col, rig)
         t = time.perf_counter()
+        rows = sync.sample_rows(bpy.context, col, 1, END)
         for root in roots:
-            animate.generate(bpy.context, root, 1, END)
+            animate.generate(bpy.context, root, 1, END, rows=rows)
         row["animate_s"] = round(time.perf_counter() - t, 3)
         t = time.perf_counter()
         for f in range(1, END + 1):
@@ -267,6 +300,7 @@ def benchmark():
 
 if __name__ == "__main__":
     for name, func in (("manual", clip_manual), ("rhd", clip_rhd), ("drift", clip_drift), ("two", clip_two),
+                       ("path", clip_path),
                        ("bench", benchmark)):
         if not WANTED or name in WANTED:
             func()

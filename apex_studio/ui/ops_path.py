@@ -10,7 +10,7 @@ from ..animation import drive, path_tools, pathplan, sync
 from ..core import scene as vscene
 from ..driver_studio import animate, binding
 from .ops_garage import ApexOperator
-from .ops_sound import rigged_vehicles
+from .ops_sound import output_folder, rigged_vehicles
 from .ops_vehicle import vehicle
 from .panels import Panel
 
@@ -307,6 +307,17 @@ def _stage_interior(context, cols, report):
             report.append(f"{col.name}: {count} gear changes")
 
 
+def _animate(context, cols):
+    """Key every occupant; each car's timeline is sampled once, not per person."""
+    s = context.scene.apex
+    for col in cols:
+        roots = _seated(context, col)
+        if roots:
+            rows = sync.sample_rows(context, col, s.start, s.end)
+            for root in roots:
+                animate.generate(context, root, s.start, s.end, rows=rows)
+
+
 def _stage_driver(context, cols, report):
     s = context.scene.apex
     roots = [r for col in cols for r in _seated(context, col)]
@@ -316,7 +327,7 @@ def _stage_driver(context, cols, report):
     for root in roots:
         if root.get("apx_baked"):
             animate.unbake(context, root)
-        animate.generate(context, root, s.start, s.end)
+    _animate(context, cols)
     animate.bake_all(context, roots, s.start, s.end)
     report.append(f"{len(roots)} character(s) baked")
 
@@ -384,6 +395,8 @@ class APEX_OT_bake_everything(ApexOperator, bpy.types.Operator):
         self.done, self.notes = [], []
         if not self.todo:
             raise ValueError("Nothing is ticked.")
+        if p.do_audio:
+            output_folder(context.scene)  # fail now, not after minutes of baking
 
     def _step(self, context):
         """Run the next stage; False when a stage failed."""
@@ -463,8 +476,7 @@ class APEX_OT_preview_drive(ApexOperator, bpy.types.Operator):
             if root.get("apx_baked"):
                 animate.unbake(context, root)
         _stage_motion(context, [col], notes)
-        for root in _seated(context, col):
-            animate.generate(context, root, scene.apex.start, scene.apex.end)
+        _animate(context, [col])
         scene.frame_start, scene.frame_end = scene.apex.start, scene.apex.end
         scene.frame_set(scene.apex.start)
         scene.apex_path.report = "\n".join(notes)

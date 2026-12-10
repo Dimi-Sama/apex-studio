@@ -3,7 +3,7 @@
 
 Importing this package does not require bpy, so the parsers stay unit-testable.
 """
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 
 def _no_outline_update(obj, context):

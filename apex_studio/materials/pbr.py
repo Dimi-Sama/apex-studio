@@ -200,6 +200,10 @@ def build(material, spec, images):
     if paintable:
         colour = t.mix(1.0, colour, (1.0, 1.0, 1.0), "MULTIPLY", name="APX_Recolor")
 
+    if spec.category in ("paint", "paint_secondary") and base_node is not None:
+        # lets a chosen colour replace a skin whose colour is in the texture
+        colour = t.mix(0.0, colour, t.rgb(spec.base_color, "APX_CoverColor"), name="APX_Cover")
+
     rmao = tex("rmao_tex", tiled=True)
     maps = tex("maps_tex")
     if rmao is not None:
@@ -377,6 +381,22 @@ def _set_rgb(material, name, color):
     return True
 
 
+def _paint(material, color, cover):
+    """Tint the paint (decals and livery stay) or cover the skin with `color`."""
+    nodes = material.node_tree.nodes
+    covering = cover and "APX_Cover" in nodes
+    if covering:
+        _set_rgb(material, "APX_CoverColor", color)
+    if "APX_Cover" in nodes:
+        nodes["APX_Cover"].inputs[0].default_value = 1.0 if covering else 0.0
+    node = nodes.get("APX_Color")
+    if node is not None and node.outputs[0].is_linked:
+        _set_rgb(material, "APX_Color", color)
+        _set_rgb(material, "APX_Recolor", (1.0, 1.0, 1.0))
+    else:  # the colour comes from the texture: multiply it
+        _set_rgb(material, "APX_Recolor", (1.0, 1.0, 1.0) if covering else color)
+
+
 def apply_controls(vehicle_id, controls):
     """Apply artist controls (dict) to one vehicle's realistic materials."""
     for material in vehicle_materials(vehicle_id):
@@ -387,8 +407,7 @@ def apply_controls(vehicle_id, controls):
             nodes["APX_Dirt"].outputs[0].default_value = controls["dirt"]
         if category == "paint":
             if "paint_color" in controls:
-                if not _set_rgb(material, "APX_Color", controls["paint_color"]):
-                    _set_rgb(material, "APX_Recolor", controls["paint_color"])
+                _paint(material, controls["paint_color"], controls.get("paint_cover", False))
             if "finish" in controls and bsdf is not None:
                 metallic, rough, coat, coat_rough, flake = PAINT_FINISHES[controls["finish"]]
                 values = {"Metallic": controls.get("metallic", metallic), "Roughness": controls.get("roughness", rough),
@@ -402,7 +421,7 @@ def apply_controls(vehicle_id, controls):
                 if "Coat Tint" in bsdf.inputs:
                     bsdf.inputs["Coat Tint"].default_value = (*controls.get("pearl_color", (1, 1, 1))[:3], 1.0)
         elif category == "paint_secondary" and "secondary_color" in controls:
-            _set_rgb(material, "APX_Color", controls["secondary_color"])
+            _paint(material, controls["secondary_color"], controls.get("paint_cover", False))
         elif category == "rim" and "wheel_color" in controls:
             _set_rgb(material, "APX_Color", controls["wheel_color"])
         elif category == "caliper" and "caliper_color" in controls:

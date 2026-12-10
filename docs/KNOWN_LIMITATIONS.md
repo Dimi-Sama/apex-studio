@@ -1,12 +1,13 @@
-# Known limitations (0.3.0)
+# Known limitations (0.3.1)
 
 Characters: see [DRIVER_STUDIO.md](DRIVER_STUDIO.md#limits). Mods with scrambled
 geometry are refused.
 
 ## Not validated
 * **No audio has been listened to.** Only numeric checks.
-* The panels were exercised in background mode (operators run) but **not clicked
-  through in the Blender window**.
+* In a real window, with simulated input, only the Garage, path drawing, event
+  list, Preview Drive and Bake Everything were exercised. **Nobody has clicked
+  through the interface by hand.**
 * **Telemetry has only been tested with synthetic packets.** No game was run.
   The FH6 packet layout comes from a third-party description.
 * **Windows** and **Blender 4.5 LTS / 5.0-5.2** are untested. Only Blender 5.3.1
@@ -55,3 +56,16 @@ clutch is not recorded (its meaning in the packet is unconfirmed).
 * *Arrow* toon lighting has no cast shadows; halftone is screen-space.
 * Smoke is not a fluid simulation; skid marks are flat; effects must be
   regenerated after the animation changes. Flames are artistic.
+
+## Garage, paint, previews
+* FH6 has no readable thumbnails (0 of 705 entries): render them one at a time.
+  596 of 599 AC entries have their own picture.
+* Paint swatches are illustrations. *Render This Car* shows the real result.
+* *Cover Skin* hides painted decals; untick it to tint and keep them. Cars
+  imported before 0.3.1 need *Restore Original* once.
+* The car preview cache is limited to 200 MB.
+
+## Setup Wizard / Gacha Setup
+Its 3.9.4 updater module fails on Python 3.14 (`KeyError: '__annotations__'`),
+with or without Apex Studio. With that file fixed, both add-ons enable in either
+order, twice, without errors (isolated profile).

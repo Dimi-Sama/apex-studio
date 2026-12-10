@@ -170,7 +170,10 @@ def _material_update(name):
                 return
             controls = {"finish": value}
         else:
-            controls = {name: value if isinstance(value, (float, str)) else tuple(value)}
+            controls = {name: value if isinstance(value, (float, str, bool)) else tuple(value)}
+        if name in ("paint_color", "secondary_color", "paint_cover"):
+            key = "secondary_color" if name == "secondary_color" else "paint_color"
+            controls = {key: tuple(getattr(self, key)), "paint_cover": self.paint_cover}
         pbr.apply_controls(col["apx_id"], controls)
 
     return update
@@ -220,6 +223,9 @@ def _outline_color(self, context):
 
 class ApexVehicle(bpy.types.PropertyGroup):
     paint_color: _colour("paint_color", "Primary Paint", (0.5, 0.02, 0.02))
+    paint_cover: BoolProperty(
+        name="Cover Skin", update=_material_update("paint_cover"),
+        description="Replace the skin's colour (hides painted decals) instead of tinting it")
     secondary_color: _colour("secondary_color", "Secondary Paint", (0.8, 0.8, 0.8))
     wheel_color: _colour("wheel_color", "Wheels", (0.35, 0.35, 0.37))
     caliper_color: _colour("caliper_color", "Calipers", (0.6, 0.02, 0.02))

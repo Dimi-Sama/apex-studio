@@ -25,9 +25,10 @@ from apex_studio.rigging import rig as rigging  # noqa: E402
 from apex_studio.sound_lab import bake, render  # noqa: E402
 from tests.bl_common import AC_CARS, FH_MEDIA  # noqa: E402
 
+# nohesi_bmw_m3_g80 and bksy_nissan_skyline_r34_vspec were listed here: their geometry is scrambled
+# (protected), the importer refuses them and real_assets.py checks that refusal.
 CARS = [("AC", c) for c in ("ks_mazda_miata", "ks_toyota_ae86_drift", "bmw_m3_e30", "bmw_m3_gt2",
-                            "ks_toyota_supra_mkiv", "ks_maserati_quattroporte", "nohesi_bmw_m3_g80",
-                            "bksy_nissan_skyline_r34_vspec")]
+                            "ks_toyota_supra_mkiv", "ks_maserati_quattroporte")]
 CARS += [("FH6", c) for c in ("MAZ_Miata_94", "FER_F40_87", "BMW_M3_21", "AUD_RS6Avant_21")]
 
 args = sys.argv[sys.argv.index("--") + 1:]

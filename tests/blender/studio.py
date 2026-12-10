@@ -218,6 +218,45 @@ def _():
     assert ops_look.swatch((0.5, 0.1, 0.1), "GLOSS") >= 0
 
 
+@check("textured skins: tint keeps the texture, cover replaces it, restore undoes")
+def _():
+    import numpy as np
+
+    from apex_studio.materials import pbr
+
+    scene, col, rig, curve = fresh()
+    paint = next(m for m in pbr.vehicle_materials(col["apx_id"]) if m.get("apx_category") == "paint")
+    image = bpy.data.images.new("skin", 8, 8)
+    image.pixels = np.tile((0.0, 0.0, 0.0, 1.0), 64).tolist()
+    spec, images = pbr.spec_of(paint)
+    spec.base_tex, spec.tint_base = "skin", False
+    pbr.build(paint, spec, {**images, "base_tex": image})
+    nodes = paint.node_tree.nodes
+    col.apex.paint_color = (0.8, 0.1, 0.1)
+    assert [round(v, 2) for v in nodes["APX_Recolor"].inputs[7].default_value][:3] == [0.8, 0.1, 0.1]
+    assert nodes["APX_Cover"].inputs[0].default_value == 0.0
+    col.apex.paint_cover = True
+    assert nodes["APX_Cover"].inputs[0].default_value == 1.0
+    assert [round(v, 2) for v in nodes["APX_CoverColor"].outputs[0].default_value][:3] == [0.8, 0.1, 0.1]
+    assert [round(v, 2) for v in nodes["APX_Recolor"].inputs[7].default_value][:3] == [1, 1, 1]
+    col.apex.paint_cover = False
+    assert nodes["APX_Cover"].inputs[0].default_value == 0.0
+
+
+@check("gallery lists cars, with and without a picture")
+def _():
+    from apex_studio.ui import ops_look
+
+    scene, col, rig, curve = fresh()
+    for i in range(30):
+        item = scene.apex.cars.add()
+        item.car_id = item.name = item.label = f"car_{i}"
+    items = ops_look._grid_items(scene.apex_look, bpy.context)
+    assert len(items) == ops_look.PAGE and "no picture" in items[0][1] and items[0][3] > 0, items[0]
+    assert bpy.ops.apex.car_page(step=1) == {"FINISHED"}
+    assert len(ops_look._grid_items(scene.apex_look, bpy.context)) == 6
+
+
 @check("engine audition renders a short, quiet file without playing in background")
 def _():
     import numpy as np

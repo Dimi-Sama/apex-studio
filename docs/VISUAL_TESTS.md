@@ -1,5 +1,15 @@
 # Visual tests
 
+## 0.3.1 (looked at)
+| Check | Outcome |
+|---|---|
+| Hand on rim, close-up (Perlica, E30) | fingers wrap the rim; before: hovering outside it |
+| Full lock sequence | hands stay near the rim, one lets go at a time |
+| Seated side views, six characters | hands on the wheel; knees high with virtual pedals |
+| Paint on E30 "jet black" | before: colour had no effect; after: red |
+| FH6 and AC preview renders | pass |
+| Window: gallery, collapsed panels, drawn path and markers | pass |
+
 Rendered with `tests/blender/visual.py` (plus close-up variants) and looked at.
 Images contain game content, so they stay out of the repository
 (`test_output/` is ignored). Cars: AC `ks_mazda_miata`, FH6

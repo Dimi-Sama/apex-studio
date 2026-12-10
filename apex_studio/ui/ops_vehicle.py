@@ -187,6 +187,7 @@ class APEX_OT_factory_paint(ApexOperator, bpy.types.Operator):
         options = vscene.get_data(col).get("paint_options", [])
         if not 0 <= self.index < len(options):
             raise ValueError("No such paint.")
+        col.apex.paint_cover = True
         col.apex.paint_color = options[self.index][1]
 
 

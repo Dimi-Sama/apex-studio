@@ -1,10 +1,25 @@
-# Implementation status (0.2.0, 2026-12-10)
+# Implementation status (0.3.1)
 
 States: NOT_STARTED, IN_PROGRESS, IMPLEMENTED (no automated or recorded check),
 TESTED_SYNTHETIC, TESTED_REAL_ASSET, BLOCKED, FAILED.
 
-"Real asset" means run on cars from the installed games. Nothing here has been
-tried by clicking in the Blender window.
+## Added in 0.3 and 0.3.1
+| Area | State | Notes |
+|---|---|---|
+| Driver and passengers | TESTED_REAL_ASSET | six characters |
+| Hand-over-hand, finger wrap, corrections | TESTED_REAL_ASSET | fingers checked on one model |
+| Switch reach target | TESTED_SYNTHETIC | |
+| Path drawing (modal) | TESTED_SYNTHETIC | simulated clicks in a window |
+| Path events, preview, Bake Everything | TESTED_REAL_ASSET | |
+| Car gallery and previews | TESTED_REAL_ASSET | |
+| Paint shop | TESTED_REAL_ASSET | |
+| Engine audition | TESTED_REAL_ASSET | file written; not listened to |
+| Style and preset thumbnails, character thumbnails | NOT_STARTED | |
+| Audio quality changes | NOT_STARTED | no listening feedback yet |
+| Clipping markers and hair/cloth correction | NOT_STARTED | estimate only |
+
+## Earlier areas
+Rows below date from 0.2.
 
 | Area | State | Notes |
 |---|---|---|
@@ -42,18 +57,18 @@ tried by clicking in the Blender window.
 | Windows | NOT_STARTED | untested |
 | Blender 4.5 LTS / 5.0-5.2 | NOT_STARTED | untested |
 
-## Commands and results
+## Commands and results (0.3.1)
 
 | Command | Result |
 |---|---|
-| `python3 -m unittest discover -s tests/unit -t .` | 69 passed |
-| `... tests/blender/integration.py` | 15/15 passed |
-| `... tests/blender/interior.py` | 20/20 passed |
-| `... tests/blender/migration.py -- OLD.blend` | OK |
-| `... tests/blender/real_assets.py` | 13/13 cars clean |
-| `... tests/blender/cars_v02.py -- OUT` | 16/16 cars rig and bake |
-| `... tests/blender/audio_scenarios.py -- OUT` | 6/6 numeric checks |
-| `uvx ruff check .` | passed |
+| `python3 -m unittest discover -s tests/unit -t .` | 97 passed |
+| `... integration.py` / `interior.py` | 15/15, 20/20 |
+| `... driver.py` / `studio.py` | 21/21, 11/11 |
+| `... real_assets.py` | 13/13 as expected (2 protected mods refused) |
+| `... cars_v02.py -- OUT` | 10/10 |
+| `... audio_scenarios.py -- OUT` | 6/6 numeric checks |
+| `... migration.py`, `migration_v02.py` | OK; a 0.3 scene opens and animates |
+| ZIP installed in an empty profile | gallery, preview, import, paint, audition, re-enable |
 
 ## Interior and audio per car
 

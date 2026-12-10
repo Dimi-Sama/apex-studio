@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1
+* Steering: hand-over-hand regrip, fingers close around the rim, grip lowered
+  and seat slid further when the wheel is out of reach.
+* Driver corrections per limb, saved per car; switch reach targets.
+* Driving Studio: draw/edit/reverse paths, speed, drift, braking and stop
+  events, Preview Drive, Bake Everything.
+* Car gallery, on-demand previews, paint shop, engine audition, Basic/Advanced.
+* Fixed: paint colour did nothing on texture-coloured paint.
+
 ## 0.3.0
 * Driver Studio: import and map characters, seat drivers and passengers, drive
   hands, feet, torso and head from the car, bake or release.

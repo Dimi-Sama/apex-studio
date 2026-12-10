@@ -107,14 +107,14 @@ def _grid_items(self, context):
     settings = context.scene.apex
     entries = state.cache()["games"].get(settings.game, {}).get("entries", {})
     _enum.clear()
+    placeholder = bpy.types.UILayout.bl_rna.functions["prop"].parameters["icon"].enum_items["MESH_DATA"].value
     start = self.page * PAGE
     for i, item in enumerate(settings.cars[start:start + PAGE], start):
         entry = entries.get(item.car_id, {})
         path = entry.get("thumbnail", "")
         icon = state.thumbnail(path) if path else 0
         name = item.label if icon else f"{item.label} (no picture)"
-        _enum.append((str(i), name[:60], item.car_id, icon or bpy.types.UILayout.enum_item_icon(
-            bpy.types.Object.bl_rna.properties["type"], "MESH"), i))
+        _enum.append((str(i), name[:60], item.car_id, icon or placeholder, i))
     return _enum or [("0", "No cars", "", 0, 0)]
 
 
@@ -261,6 +261,7 @@ class APEX_OT_paint_preset(ApexOperator, bpy.types.Operator):
         else:
             name, color, finish = PAINTS[self.index]
         col.apex.finish = finish
+        col.apex.paint_cover = True
         col.apex.paint_color = color
         self.report({"INFO"}, name)
 
@@ -364,49 +365,56 @@ def _image(layout, path, scale=9.0):
     return bool(icon)
 
 
+def draw_gallery(context, layout):
+    """Thumbnail picker with the selected car's picture."""
+    settings, look = context.scene.apex, context.scene.apex_look
+    if not settings.cars:
+        layout.label(text="Press Refresh to list your cars.", icon="INFO")
+        return
+    layout.template_icon_view(look, "car_grid", show_labels=True, scale=7.0, scale_popup=6.0)
+    row = layout.row(align=True)
+    row.operator("apex.car_page", text="", icon="TRIA_LEFT").step = -1
+    pages = max(0, (len(settings.cars) - 1) // PAGE) + 1
+    row.label(text=f"{len(settings.cars)} cars - page {look.page + 1} of {pages}")
+    row.operator("apex.car_page", text="", icon="TRIA_RIGHT").step = 1
+    entry = properties.selected_entry(settings)
+    if entry is None:
+        return
+    layout.label(text=entry["name"])
+    path = picture(settings, entry)
+    if not path:
+        layout.label(text="No picture for this car yet.", icon="IMAGE_DATA")
+    elif path != entry.get("thumbnail"):
+        _image(layout, path)
+    layout.operator("apex.car_preview", icon="RENDER_STILL")
+    if look.status:
+        layout.label(text=look.status)
+
+
 class APEX_PT_gallery(Panel, bpy.types.Panel):
     bl_idname = "APEX_PT_gallery"
     bl_label = "Car Gallery"
     bl_parent_id = "APEX_PT_garage"
-    bl_options = set()
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene.apex_look.advanced  # the basic Garage already shows it
 
     def draw(self, context):
-        layout = self.layout
-        settings, look = context.scene.apex, context.scene.apex_look
-        if not settings.cars:
-            layout.label(text="Press Refresh in the Garage to list cars.", icon="INFO")
-            return
-        layout.template_icon_view(look, "car_grid", show_labels=True, scale=7.0, scale_popup=6.0)
-        row = layout.row(align=True)
-        row.operator("apex.car_page", text="", icon="TRIA_LEFT").step = -1
-        row.label(text=f"Page {look.page + 1} of {max(0, (len(settings.cars) - 1) // PAGE) + 1}")
-        row.operator("apex.car_page", text="", icon="TRIA_RIGHT").step = 1
-        entry = properties.selected_entry(settings)
-        if entry is None:
-            return
-        layout.label(text=entry["name"])
-        path = picture(settings, entry)
-        if not path or (entry.get("thumbnail") != path and not _image(layout, path)):
-            layout.label(text="No picture for this car yet.", icon="IMAGE_DATA")
-        layout.operator("apex.car_preview", icon="RENDER_STILL")
-        if look.status:
-            layout.label(text=look.status)
-        row = layout.row(align=True)
-        row.operator("apex.import_car", icon="IMPORT")
-        if look.advanced:
-            layout.operator("apex.preview_clear", icon="TRASH")
+        draw_gallery(context, self.layout)
+        self.layout.operator("apex.preview_clear", icon="TRASH")
 
 
 class APEX_PT_paint(VehiclePanel, bpy.types.Panel):
     bl_idname = "APEX_PT_paint"
     bl_label = "Paint Shop"
-    bl_options = set()
 
     def draw_vehicle(self, context, layout, col):
         v, look = col.apex, context.scene.apex_look
         _image(layout, look.last_preview)
         layout.operator("apex.vehicle_preview", icon="RENDER_STILL")
         layout.prop(v, "paint_color", text="Colour")
+        layout.prop(v, "paint_cover")
         layout.prop(v, "finish", text="Finish")
         grid = layout.grid_flow(columns=4, even_columns=True, align=True)
         for i, (_name, color, finish) in enumerate(PAINTS):

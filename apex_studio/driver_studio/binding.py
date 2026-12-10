@@ -254,12 +254,25 @@ def assign(context, col, arm, seat="DRIVER", options=None, allow_shared=False, u
     pelvis = place["point"] + np.array((opts["seat_side"], opts["seat_forward"], opts["seat_height"]))
     recline = math.radians(opts["recline"])
     facing = body["facing"]
-    grips, feet = _targets(opts, body, place, pelvis, steering, pedals, controls)
-    wrists = {s: [g["wrist"], *_extremes(opts, g, steering)]
-              for s, g in grips.items()}
-    ankles = {s: f["ankle"] for s, f in feet.items()}
-    solved = solver.solve(body, wrists, ankles, pelvis, recline,
-                          adjust_seat=opts["adjust_seat"], roof=place["roof"])
+    # a wheel out of reach is first held lower on the rim, where it is nearer
+    best = None
+    for extra in (0.0, 18.0, 34.0):
+        tried = {**opts, "grip_angle": min(125.0, opts["grip_angle"] + extra)}
+        grips, feet = _targets(tried, body, place, pelvis, steering, pedals, controls)
+        wrists = {s: [g["wrist"], *_extremes(tried, g, steering)] for s, g in grips.items()}
+        ankles = {s: f["ankle"] for s, f in feet.items()}
+        solved = solver.solve(body, wrists, ankles, pelvis, recline,
+                              adjust_seat=opts["adjust_seat"], roof=place["roof"])
+        missed = any(name.startswith("hand") for name in solved["report"]["unreachable"])
+        score = (missed, max(solved["report"]["arm_reach"].values(), default=0.0) if missed else 0.0)
+        if best is None or score < best[0]:
+            best = (score, tried, grips, feet, solved)
+        if not missed or not any(g["kind"] == "wheel" for g in grips.values()):
+            break
+    _score, used, grips, feet, solved = best
+    if used["grip_angle"] != opts["grip_angle"]:
+        solved["report"]["grip_angle_used"] = used["grip_angle"]
+    opts = used
     pelvis, recline, lean = solved["pelvis"], solved["recline"], solved["lean"]
     if not driver or opts["hands"] != "WHEEL":  # lap targets move with the seat
         grips, feet = _targets(opts, body, place, pelvis, steering, pedals, controls)

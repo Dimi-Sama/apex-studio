@@ -49,6 +49,21 @@ def _need_rig(layout, col):
     return True
 
 
+def _basic_garage(context, layout):
+    s = context.scene.apex
+    from .ops_look import draw_gallery
+
+    draw_gallery(context, layout)
+    entry = properties.selected_entry(s)
+    if entry:
+        for warning in entry["warnings"][:2]:
+            layout.label(text=warning, icon="ERROR")
+        layout.prop(s, "skin" if s.game == "AC" else "paint_index")
+        column = layout.column()
+        column.scale_y = 1.3
+        column.operator("apex.import_car", icon="IMPORT")
+
+
 class APEX_PT_garage(Panel, bpy.types.Panel):
     bl_idname = "APEX_PT_garage"
     bl_label = "Garage"
@@ -74,6 +89,9 @@ class APEX_PT_garage(Panel, bpy.types.Panel):
             if status.state == "NOT_DETECTED":
                 box.label(text=f"Set the {steam.GAMES[s.game]['name']} folder in Preferences.")
         layout.prop(s, "search", text="", icon="VIEWZOOM")
+        if not context.scene.apex_look.advanced:  # pictures instead of the list
+            _basic_garage(context, layout)
+            return
         row = layout.row(align=True)
         row.prop(s, "brand", text="")
         row.prop(s, "kind", text="")

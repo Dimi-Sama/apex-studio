@@ -164,8 +164,8 @@ def solve(body, hands, feet, pelvis, recline, adjust_seat=True, roof=None, max_r
         while stretched() and recline > floor:
             recline -= 0.01
         moved = 0.0
-        while adjust_seat and stretched() and moved < 0.18 and \
-                (not feet or min(leg_ratios(pelvis - (0, 0.01, 0), recline).values()) > 0.66):
+        while adjust_seat and stretched() and moved < 0.36 and \
+                (not feet or min(leg_ratios(pelvis - (0, 0.01, 0), recline).values()) > 0.52):
             pelvis[1] -= 0.01
             moved += 0.01
         while stretched() and lean < 0.45:
@@ -188,6 +188,6 @@ def solve(body, hands, feet, pelvis, recline, adjust_seat=True, roof=None, max_r
         sign = 1 if side == "L" else -1
         out["poles"][f"elbow_{side}"] = (shoulder + np.asarray(target)) / 2 + unit((0.7 * sign, 0.35, -1.0)) * 0.6
         report["arm_reach"][side] = round(ratio, 3)
-        if ratio > 1.0:
+        if max(arm_ratio(side, recline, lean, t)[1] for t in targets[side]) > 1.0:  # anywhere it has to go
             report["unreachable"].append(f"hand {side}")
     return out
