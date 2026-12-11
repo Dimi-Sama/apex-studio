@@ -8,7 +8,7 @@ Run before any change (0.3.1) and again on the final code. No regression.
 
 | Suite | Result |
 |---|---|
-| unit | 116 / 116 |
+| unit | 121 / 121 |
 | integration | 15 / 15 |
 | interior | 20 / 20 |
 | driver | 21 / 21 |

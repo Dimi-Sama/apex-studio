@@ -77,7 +77,10 @@ braking into separate `*_auto` channels, so your own keys are never replaced.
 Re-solve after changing the motion. Choose a *Ground* mesh for wheels to follow
 it. *Handbrake* locks the rear wheels.
 
-**Driving Studio:** **Draw Driving Path** starts at the car, **Continue Path**
+**Driving Studio:** mark parts of the path by clicking **Accelerate**, **Brake**,
+**Drift**, **Stop** or **Set Speed**, then the path in the 3D view. A speed holds
+until another part changes it. *Reach It In* sets a launch time; 0 reaches the
+speed at the end of the part. **Draw Driving Path** starts at the car, **Continue Path**
 adds more driving after its end (events keep their distance). While driving, the
 path decides where the car is; moving or turning the rig and drawing again
 starts the new path from there.

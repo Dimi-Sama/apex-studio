@@ -18,6 +18,11 @@
   "transparent" shadows, flat blended decals cast none, and cut-out shadows are
   simplified at night. On one C1 night shot: 7.2 s to 1.8 s per frame (720p,
   24 samples, RTX 5080), with no visible difference.
+* Mark **Accelerate**, **Brake**, **Drift**, **Stop** and **Set Speed** parts by
+  clicking on the path. Accelerate can reach its speed in a chosen time.
+* Changed: a speed now holds until another part changes it, instead of ramping
+  slowly to the next speed point; a short braking part brakes inside itself.
+* Fixed: Draw Path ignored clicks when it was started from the sidebar.
 * **Continue Path** chains more driving after the end of a path; events stay
   where they were.
 * Much faster Preview Drive and baking on large tracks (meshes and lights are

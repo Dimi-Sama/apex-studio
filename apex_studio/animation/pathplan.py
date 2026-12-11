@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Events along a driving path and the motion they produce (no bpy).
 
+A speed holds until another event changes it: Set Speed from its point,
+Accelerate from the start of its section, Brake at the end of its section.
+
 Positions are normalised arc length: 0 is the start of the curve, 1 its end.
 Editing the curve therefore keeps every event at the same fraction of it.
 """
 import math
 from dataclasses import dataclass
 
-KINDS = ("SPEED", "DRIFT", "BRAKE", "STOP")
-ZONES = ("DRIFT", "BRAKE")
+KINDS = ("ACCEL", "BRAKE", "DRIFT", "STOP", "SPEED")
+ZONES = ("ACCEL", "BRAKE", "DRIFT")
 DEFAULTS = {"speed": 60.0, "angle": 25.0, "strength": 1.0, "hold": 2.0, "resume": True, "blend": 6.0,
-            "smoke": True, "handbrake": False, "priority": 0}
+            "smoke": True, "handbrake": False, "priority": 0, "seconds": 0.0}
 
 
 @dataclass
@@ -69,24 +72,23 @@ def warnings(events, settings):
             out.append(f"Stop {stop['id']} is inside a drift zone.")
     speeds = _profile(events, settings)
     for zone in (e for e in events if e["type"] == "BRAKE"):
-        if zone["speed"] > speeds(zone["at"]) + 0.1:
+        if zone["speed"] > speeds(max(0.0, zone["at"] - 1e-6)) + 0.1:
             out.append(f"Braking zone {zone['id']} asks for more speed than the car arrives with.")
     return out
 
 
 def _profile(events, settings):
-    """Target speed (km/h) by position, from the speed points only."""
-    points = sorted((e["at"], e["speed"]) for e in events if e["type"] == "SPEED")
-    if not points:
-        return lambda u: settings.cruise
-    if points[0][0] > 0:
-        points.insert(0, (0.0, settings.cruise))
+    """Wanted speed (km/h) by position, before braking and acceleration limits."""
+    changes = sorted((e["end"] if e["type"] == "BRAKE" else e["at"], e["id"], e["speed"])
+                     for e in events if e["type"] in ("SPEED", "ACCEL", "BRAKE"))
 
     def at(u):
-        for (a, v), (b, w) in zip(points, points[1:]):
-            if a <= u <= b:
-                return v + (w - v) * ((u - a) / (b - a) if b > a else 1.0)
-        return points[-1][1] if u > points[-1][0] else points[0][1]
+        speed = settings.cruise
+        for place, _ident, value in changes:
+            if place > u + 1e-9:
+                break
+            speed = value
+        return speed
 
     return at
 
@@ -102,10 +104,16 @@ def speed_by_position(length, events, settings):
     s = [length * i / n for i in range(n + 1)]
     profile = _profile(events, settings)
     target = [profile(i / n) / 3.6 for i in range(n + 1)]
+    slow = [settings.deceleration] * (n + 1)  # a Braking section brakes as hard as it takes to fit in it
     for zone in (e for e in events if e["type"] == "BRAKE"):
         a, b = int(round(zone["at"] * n)), int(round(zone["end"] * n))
-        entry, leave = target[a], min(zone["speed"] / 3.6, target[a])
-        for i in range(a, b + 1):
+        entry = target[max(0, a - 1)]
+        leave = min(zone["speed"] / 3.6, entry)
+        size = (b - a) * length / n
+        if size > 0:
+            needed = entry * (entry - leave) / size * 1.05
+            slow[a:b] = [max(old, needed) for old in slow[a:b]]
+        for i in range(a, b):
             ramp = (i - a) / max(1, b - a)
             target[i] = min(target[i], entry + (leave - entry) * ramp)
     stops = sorted((int(round(e["at"] * n)), e) for e in events if e["type"] == "STOP")
@@ -115,11 +123,46 @@ def speed_by_position(length, events, settings):
     v = list(target)
     if settings.standing_start:
         v[0] = 0.0
+    changes = {}  # sample -> the Accelerate section starting there, or None for any other speed change
+    for e in sorted(events, key=lambda e: e["id"]):
+        if e["type"] in ("SPEED", "ACCEL", "BRAKE"):
+            changes[int(round(e["end" if e["type"] == "BRAKE" else "at"] * n))] = e if e["type"] == "ACCEL" else None
+    pull = settings.acceleration
     for i in range(1, n + 1):  # cannot gain speed faster than the engine allows
-        v[i] = min(v[i], math.sqrt(v[i - 1] ** 2 + 2 * settings.acceleration * ds))
+        if i - 1 in changes:
+            pull = _pull(changes[i - 1], v[i - 1], length, settings)
+        v[i] = min(v[i], math.sqrt(v[i - 1] ** 2 + 2 * pull * ds))
     for i in range(n - 1, -1, -1):  # and must brake early enough for what comes
-        v[i] = min(v[i], math.sqrt(v[i + 1] ** 2 + 2 * settings.deceleration * ds))
+        v[i] = min(v[i], math.sqrt(v[i + 1] ** 2 + 2 * slow[i] * ds))
     return s, v
+
+
+def _pull(section, speed, length, settings):
+    """Acceleration (m/s^2) of an Accelerate section entered at `speed`: the
+    target is reached after `seconds`, or at the end of the section."""
+    if section is None:
+        return settings.acceleration
+    gain = section["speed"] / 3.6 - speed
+    if gain <= 0:
+        return settings.acceleration
+    if section["seconds"] > 0:
+        return gain / section["seconds"]
+    size = (section["end"] - section["at"]) * length
+    return gain * (speed + section["speed"] / 3.6) / (2 * size) if size > 0 else settings.acceleration
+
+
+def short(length, events, settings):
+    """Accelerate sections whose speed the car never reaches."""
+    s, v = speed_by_position(length, events, settings)
+    out = []
+    for e in (e for e in events if e["type"] == "ACCEL"):
+        later = [x["at"] for x in events if x["type"] in ("SPEED", "ACCEL", "BRAKE", "STOP") and x["at"] > e["at"]]
+        stop = min(later, default=1.0)
+        top = max(v[i] for i in range(len(s)) if e["at"] - 1e-9 <= i / settings.samples <= stop + 1e-9) * 3.6
+        if top < e["speed"] * 0.97:
+            out.append(f"Accelerate {e['id']} only reaches {top:.0f} km/h: the path is too short, or braking "
+                       "comes first.")
+    return out
 
 
 def solve(length, events, settings):

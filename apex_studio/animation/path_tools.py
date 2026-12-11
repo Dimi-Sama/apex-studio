@@ -10,8 +10,8 @@ from ..core import scene as vscene
 from . import drive, keys, pathplan
 
 MARKERS = "APX_PathMarkers"
-COLORS = {"SPEED": (0.2, 0.6, 1.0, 1.0), "DRIFT": (1.0, 0.45, 0.1, 1.0), "BRAKE": (1.0, 0.1, 0.1, 1.0),
-          "STOP": (0.9, 0.9, 0.9, 1.0)}
+COLORS = {"ACCEL": (0.15, 0.9, 0.25, 1.0), "SPEED": (0.2, 0.6, 1.0, 1.0), "DRIFT": (1.0, 0.45, 0.1, 1.0),
+          "BRAKE": (1.0, 0.1, 0.1, 1.0), "STOP": (0.9, 0.9, 0.9, 1.0)}
 OWNED = ("drift_angle", "handbrake", "smoke")
 
 
@@ -68,6 +68,9 @@ def point_at(line, u):
 
 
 def label(e):
+    if e["type"] == "ACCEL":
+        how = f" in {e['seconds']:.1f} s" if e["seconds"] > 0 else ""
+        return f"{e['id']} Accelerate to {e['speed']:.0f} km/h{how}"
     if e["type"] == "SPEED":
         return f"{e['id']} Speed {e['speed']:.0f} km/h"
     if e["type"] == "DRIFT":
@@ -189,7 +192,7 @@ def drive_path(context, col, curve, start, settings, ground=None):
     settings.fps = context.scene.render.fps / context.scene.render.fps_base
     plan = pathplan.solve(length_of(curve), events, settings)
     end = start + len(plan["distance"]) - 1
-    notes = pathplan.warnings(events, settings)
+    notes = pathplan.warnings(events, settings) + pathplan.short(length_of(curve), events, settings)
 
     owned = set(json.loads(rig.get("apx_path_channels", "[]")))
     keys.remove(rig, {keys.channel_path(n) for n in owned}.__contains__)

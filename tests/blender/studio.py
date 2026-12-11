@@ -221,9 +221,10 @@ class Drawing:
         self.op = type("Op", (), {n: v for n, v in vars(ops_path.APEX_OT_path_draw).items()
                                   if n in ("invoke", "modal", "_show")})()
         self.op.extend, self.op.report = extend, lambda *a: None
-        region = type("Region", (), {"x": 0, "y": 0, "width": 100, "height": 100})()
+        region = type("Region", (), {"x": 0, "y": 0, "width": 100, "height": 100, "type": "WINDOW"})()
         nothing = lambda *a: None  # noqa: E731
-        fake = {"area": type("Area", (), {"type": "VIEW_3D"})(), "region": region,
+        fake = {"area": type("Area", (), {"type": "VIEW_3D", "regions": [region]})(),
+                "space_data": type("Space", (), {"region_3d": None})(),
                 "window_manager": type("WM", (), {"modal_handler_add": nothing})(),
                 "workspace": type("WS", (), {"status_text_set": nothing})()}
 

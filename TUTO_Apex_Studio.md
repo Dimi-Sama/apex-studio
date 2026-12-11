@@ -229,9 +229,22 @@ pas le ciel : réapplique un préréglage. Les effets CSP (shaders du patch) ne 
 ![Driving Studio](docs/images/p_16_path_and_events.png)
 
 1. **Draw Driving Path** : clique les points sur la route. `Retour arrière` enlève le dernier, `Entrée` valide,
-`Échap` annule. 2. **Path**. 3. **Edit Path**, **Reverse Direction**. 4. Événements : vitesse, freinage, drift,
-arrêt. 5. Liste : clique pour modifier, croix pour supprimer. 6. **Cruise km/h**. 7. **Snap to Road**.
-8. **Preview Drive**. 9. **Bake Everything**.
+`Échap` annule.
+2. Découpe le trajet en parties : clique un bouton, puis clique **sur le trajet** dans la vue 3D.
+   - **Accelerate**, **Brake**, **Drift** : un clic au début de la partie, un clic à la fin.
+   - **Stop**, **Set Speed** : un seul clic.
+3. La fenêtre de réglage s'ouvre : vitesse en km/h, angle du drift...
+4. La liste sous les boutons permet de modifier ou supprimer chaque partie.
+5. **Preview Drive**, puis **Bake Everything**.
+
+Une vitesse reste jusqu'à ce qu'une autre partie la change : après un freinage à 60, la voiture reste à 60 tant
+que tu ne remets pas une accélération.
+
+**Reach It In s** (accélération) : `0` = la vitesse est atteinte à la fin de la partie. `2.5` = vitesse atteinte
+en 2,5 s. Pour un **drag** : coche **Standing Start**, marque **Accelerate** au début, mets la vitesse max et
+`2.5` dans **Reach It In s**.
+
+Si le trajet est trop court pour la vitesse demandée, le message sous les boutons l'indique.
 
 Pour dessiner, regarde d'en haut (`7` du pavé numérique). **Standing Start** part à l'arrêt, **Closed Loop**
 referme la boucle.

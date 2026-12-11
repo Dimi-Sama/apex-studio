@@ -19,6 +19,44 @@ class PathPlanTest(unittest.TestCase):
         self.assertLess(max(steps), 4.6)
         self.assertGreater(max(out["speed"]), 35.0)
 
+    def at(self, out, metres):
+        return next(v for d, v in zip(out["distance"], out["speed"]) if d >= metres) * 3.6
+
+    def test_launch_reaches_top_speed_in_the_seconds_asked(self):
+        settings = pathplan.Settings(fps=24, standing_start=True)
+        events = [pathplan.event("ACCEL", 0.0, 0.2, speed=288, seconds=2.5)]
+        out = pathplan.solve(1000.0, events, settings)
+        self.assertAlmostEqual(out["speed"][int(2.5 * 24) + 1] * 3.6, 288, delta=3)
+        self.assertLess(out["speed"][24] * 3.6, 130)
+        self.assertAlmostEqual(self.at(out, 900), 288, delta=1)  # held until something changes it
+
+    def test_section_without_a_time_arrives_at_its_end(self):
+        out = pathplan.solve(1000.0, [pathplan.event("ACCEL", 0.2, 0.6, speed=216)], S)
+        self.assertAlmostEqual(self.at(out, 199), 72, delta=1)
+        self.assertLess(self.at(out, 500), 205)
+        self.assertAlmostEqual(self.at(out, 602), 216, delta=2)
+
+    def test_accelerate_brake_drift_on_one_path(self):
+        events = [pathplan.event("ACCEL", 0.0, 0.3, ident=1, speed=180),
+                  pathplan.event("BRAKE", 0.5, 0.6, ident=2, speed=54),
+                  pathplan.event("DRIFT", 0.6, 0.8, ident=3, angle=25)]
+        out = pathplan.solve(1000.0, events, S)
+        self.assertAlmostEqual(self.at(out, 400), 180, delta=1)
+        self.assertAlmostEqual(self.at(out, 700), 54, delta=1)  # the braked speed holds
+        self.assertGreater(max(out["drift"]), 0.4)
+        self.assertEqual(pathplan.warnings(events, S), [])
+
+    def test_a_short_braking_section_does_not_slow_the_car_before_it(self):
+        events = [pathplan.event("ACCEL", 0.0, 0.3, ident=1, speed=216), pathplan.event("BRAKE", 0.8, 0.9, speed=36)]
+        out = pathplan.solve(600.0, events, S)
+        self.assertAlmostEqual(self.at(out, 470), 216, delta=2)
+        self.assertAlmostEqual(self.at(out, 545), 36, delta=2)
+
+    def test_a_speed_the_path_cannot_reach_is_reported(self):
+        events = [pathplan.event("ACCEL", 0.9, 1.0, speed=300, seconds=20)]
+        self.assertTrue(pathplan.short(200.0, events, S))
+        self.assertEqual(pathplan.short(2000.0, [pathplan.event("ACCEL", 0.1, 0.5, speed=100)], S), [])
+
     def test_stop_holds_and_resumes_without_negative_motion(self):
         out = pathplan.solve(100.0, [pathplan.event("STOP", 0.5, hold=2.0)], S)
         still = [d for d in out["distance"] if abs(d - 50.0) < 0.01]

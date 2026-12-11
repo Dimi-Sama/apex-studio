@@ -18,8 +18,8 @@ from .panels import Panel
 
 
 class ApexPath(bpy.types.PropertyGroup):
-    cruise: FloatProperty(name="Cruise km/h", default=50.0, min=1.0, max=400.0)
-    acceleration: FloatProperty(name="Acceleration", default=3.5, min=0.5, max=20.0, subtype="NONE",
+    cruise: FloatProperty(name="Start Speed km/h", default=50.0, min=1.0, max=400.0)
+    acceleration: FloatProperty(name="Acceleration", default=3.5, min=0.5, max=60.0, subtype="NONE",
                                 description="Metres per second squared")
     deceleration: FloatProperty(name="Braking", default=6.0, min=0.5, max=20.0,
                                 description="Metres per second squared")
@@ -50,10 +50,22 @@ def _curve(context):
     return curve
 
 
-def _ground_point(context, event, height, road=None):
+def _view(context, event):
+    """(3D view region, view) under the mouse, or None over a panel or header.
+    A button in the sidebar leaves context.region on the sidebar itself."""
+    def holds(region):
+        return 0 <= event.mouse_x - region.x < region.width and 0 <= event.mouse_y - region.y < region.height
+
+    window = next((r for r in context.area.regions if r.type == "WINDOW"), None)
+    if window is None or not holds(window) or any(r.type != "WINDOW" and r.width > 1 and holds(r)
+                                                   for r in context.area.regions):
+        return None
+    return window, context.space_data.region_3d
+
+
+def _ground_point(context, event, height, region, view, road=None):
     """Where the mouse points: on the imported road, else on the chosen ground,
     else on a flat plane."""
-    region, view = context.region, context.region_data
     mouse = (event.mouse_x - region.x, event.mouse_y - region.y)
     origin = view3d_utils.region_2d_to_origin_3d(region, view, mouse)
     direction = view3d_utils.region_2d_to_vector_3d(region, view, mouse)
@@ -132,13 +144,11 @@ class APEX_OT_path_draw(ApexOperator, bpy.types.Operator):
         if event.type in {"MIDDLEMOUSE", "WHEELUPMOUSE", "WHEELDOWNMOUSE"} or event.type.startswith("NUMPAD"):
             return {"PASS_THROUGH"}
         closed = context.scene.apex_path.closed
-        region = context.region
-        inside = region and 0 <= event.mouse_x - region.x < region.width \
-            and 0 <= event.mouse_y - region.y < region.height
         if event.type == "LEFTMOUSE" and event.value == "PRESS":
-            if not inside:
+            view = _view(context, event)
+            if view is None:
                 return {"PASS_THROUGH"}
-            point = _ground_point(context, event, self.height, self.road)
+            point = _ground_point(context, event, self.height, *view, self.road)
             if point is None:
                 self.report({"WARNING"}, "Look down at the ground to place points")
             else:
@@ -210,10 +220,17 @@ class APEX_OT_path_reverse(ApexOperator, bpy.types.Operator):
         path_tools.reverse_path(context, _curve(context))
 
 
+SPEEDS = {"ACCEL": 150.0, "BRAKE": 40.0, "SPEED": 60.0}  # what a new event asks for
+NAMES = {"ACCEL": ("Accelerate", "TRIA_UP"), "BRAKE": ("Brake", "TRIA_DOWN"), "DRIFT": ("Drift", "FORCE_VORTEX"),
+         "STOP": ("Stop", "SNAP_FACE"), "SPEED": ("Set Speed", "SORTTIME")}
+
+
 class _EventFields:
     at: FloatProperty(name="At %", default=50.0, min=0.0, max=100.0, subtype="PERCENTAGE")
     end: FloatProperty(name="Until %", default=70.0, min=0.0, max=100.0, subtype="PERCENTAGE")
     speed: FloatProperty(name="Speed km/h", default=60.0, min=0.0, max=400.0)
+    seconds: FloatProperty(name="Reach It In s", default=0.0, min=0.0, max=60.0,
+                           description="0 = the speed is reached at the end of the section. 2.5 = hard launch")
     angle: FloatProperty(name="Angle (+ left)", default=28.0, min=-60.0, max=60.0)
     strength: FloatProperty(name="Strength", default=1.0, min=0.0, max=1.0)
     blend: FloatProperty(name="Entry/Exit m", default=6.0, min=0.5, max=60.0)
@@ -223,7 +240,7 @@ class _EventFields:
     resume: BoolProperty(name="Drive On", default=True)
     priority: IntProperty(name="Priority", default=0, description="Higher wins where drift zones overlap")
 
-    FIELDS = {"SPEED": ("at", "speed"), "BRAKE": ("at", "end", "speed"),
+    FIELDS = {"ACCEL": ("at", "end", "speed", "seconds"), "SPEED": ("at", "speed"), "BRAKE": ("at", "end", "speed"),
               "DRIFT": ("at", "end", "angle", "strength", "blend", "smoke", "handbrake", "priority"),
               "STOP": ("at", "hold", "resume")}
 
@@ -259,8 +276,7 @@ class APEX_OT_path_event_add(_EventFields, ApexOperator, bpy.types.Operator):
         if curve is not None:
             self.at = _car_position(context, curve)
             self.end = min(100.0, self.at + 20.0)
-        if self.kind == "BRAKE":
-            self.speed = 25.0
+        self.speed = SPEEDS.get(self.kind, self.speed)
         return context.window_manager.invoke_props_dialog(self)
 
     def draw(self, context):
@@ -272,6 +288,101 @@ class APEX_OT_path_event_add(_EventFields, ApexOperator, bpy.types.Operator):
         events.append(self.build(self.kind, pathplan.next_id(events)))
         path_tools.store_events(curve, events)
         path_tools.refresh_markers(context, curve)
+
+
+def _on_path(line, region, view, mouse, reach=60.0):
+    """(fraction of the length, point) of the path under the mouse, or None."""
+    sizes = [(b - a).length for a, b in zip(line, line[1:])]
+    best, done = None, 0.0
+    for (a, b), size in zip(zip(line, line[1:]), sizes):
+        p, q = (view3d_utils.location_3d_to_region_2d(region, view, v) for v in (a, b))
+        if p is not None and q is not None:
+            along = q - p
+            t = max(0.0, min(1.0, (mouse - p).dot(along) / along.length_squared)) if along.length_squared else 0.0
+            gap = (mouse - p - along * t).length
+            if gap <= reach and (best is None or gap < best[0]):
+                best = gap, (done + size * t) / sum(sizes), a.lerp(b, t)
+        done += size
+    return best[1:] if best else None
+
+
+class APEX_OT_path_mark(ApexOperator, bpy.types.Operator):
+    bl_idname = "apex.path_mark"
+    bl_label = "Mark on Path"
+    bl_description = "Click on the path in the 3D view where this part of the drive happens"
+    needs = "RIG"
+
+    kind: EnumProperty(items=[(k, NAMES[k][0], "") for k in pathplan.KINDS])
+
+    @classmethod
+    def description(cls, context, properties):
+        where = "its start then its end" if properties.kind in pathplan.ZONES else "where it happens"
+        return f"{NAMES[properties.kind][0]}: click on the path {where}"
+
+    def invoke(self, context, event):
+        if context.area is None or context.area.type != "VIEW_3D":
+            self.report({"WARNING"}, "Run this from a 3D viewport")
+            return {"CANCELLED"}
+        try:
+            self.curve = _curve(context)
+        except ValueError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.line = path_tools.polyline(self.curve)
+        self.picked, self.flag = [], None
+        context.window_manager.modal_handler_add(self)
+        self._hint(context)
+        return {"RUNNING_MODAL"}
+
+    def _hint(self, context):
+        name = NAMES[self.kind][0].upper()
+        what = "click where it happens"
+        if self.kind in pathplan.ZONES:
+            what = "click where it ENDS" if self.picked else "click where it STARTS"
+        context.workspace.status_text_set(f"{name}: {what} on the path   Esc or right click: cancel")
+
+    def _end(self, context):
+        context.workspace.status_text_set(None)
+        if self.flag is not None:
+            bpy.data.objects.remove(self.flag)
+            self.flag = None
+
+    def modal(self, context, event):
+        if event.type in {"ESC", "RIGHTMOUSE"} and event.value == "PRESS":
+            self._end(context)
+            return {"CANCELLED"}
+        if event.type != "LEFTMOUSE" or event.value != "PRESS":
+            return {"PASS_THROUGH"}
+        view = _view(context, event)
+        if view is None:
+            return {"PASS_THROUGH"}
+        mouse = Vector((event.mouse_x - view[0].x, event.mouse_y - view[0].y))
+        found = _on_path(self.line, *view, mouse)
+        if found is None:
+            self.report({"WARNING"}, "Click on the path")
+            return {"RUNNING_MODAL"}
+        self.picked.append(found[0])
+        if self.kind in pathplan.ZONES and len(self.picked) == 1:
+            self.flag = bpy.data.objects.new("APX section start", None)
+            self.flag.location, self.flag.empty_display_type, self.flag.show_in_front = found[1], "SPHERE", True
+            context.scene.collection.objects.link(self.flag)
+            self._hint(context)
+            return {"RUNNING_MODAL"}
+        self._end(context)
+        start, end = min(self.picked), max(self.picked)
+        if self.kind in pathplan.ZONES and end - start < 1e-4:
+            self.report({"WARNING"}, "The section has no length")
+            return {"CANCELLED"}
+        events = path_tools.events_of(self.curve)
+        ident = pathplan.next_id(events)
+        values = {"speed": SPEEDS[self.kind]} if self.kind in SPEEDS else {}
+        events.append(pathplan.event(self.kind, start, end if self.kind in pathplan.ZONES else None, ident=ident,
+                                     **values))
+        path_tools.store_events(self.curve, events)
+        path_tools.refresh_markers(context, self.curve)
+        if not bpy.app.background:  # its speed or angle, straight away
+            bpy.ops.apex.path_event_edit("INVOKE_DEFAULT", ident=ident)
+        return {"FINISHED"}
 
 
 class APEX_OT_path_event_edit(_EventFields, ApexOperator, bpy.types.Operator):
@@ -599,14 +710,17 @@ class APEX_PT_path(Panel, bpy.types.Panel):
         row = layout.row(align=True)
         row.operator("apex.path_edit", icon="EDITMODE_HLT")
         row.operator("apex.path_reverse", icon="ARROW_LEFTRIGHT")
-        grid = layout.grid_flow(columns=2, align=True)
-        for kind, label, icon in (("SPEED", "Add Speed Point", "SORTTIME"), ("DRIFT", "Add Drift Zone", "FORCE_VORTEX"),
-                                  ("BRAKE", "Add Braking Zone", "CANCEL"), ("STOP", "Add Stop Point", "SNAP_FACE")):
-            grid.operator("apex.path_event_add", text=label, icon=icon).kind = kind
         if curve is not None and curve.type == "CURVE":
+            box = layout.box()
+            box.label(text="Click a button, then click on the path:")
+            grid = box.grid_flow(columns=2, align=True)
+            for kind, (name, icon) in NAMES.items():
+                grid.operator("apex.path_mark", text=name, icon=icon).kind = kind
             for e in path_tools.events_of(curve):
-                row = layout.row(align=True)
-                row.operator("apex.path_event_edit", text=f"{path_tools.label(e)}  @ {e['at']:.0%}").ident = e["id"]
+                row = box.row(align=True)
+                where = f"{e['at']:.0%}-{e['end']:.0%}" if e["type"] in pathplan.ZONES else f"{e['at']:.0%}"
+                row.operator("apex.path_event_edit", text=f"{path_tools.label(e)}   {where}",
+                             icon=NAMES[e["type"]][1]).ident = e["id"]
                 row.operator("apex.path_event_delete", text="", icon="X").ident = e["id"]
         column = layout.column(align=True)
         column.prop(p, "cruise")
@@ -653,6 +767,7 @@ class APEX_PT_path_options(Panel, bpy.types.Panel):
         layout.prop(s, "ground")
 
 
-CLASSES = (ApexPath, APEX_OT_path_draw, APEX_OT_path_edit, APEX_OT_path_reverse, APEX_OT_path_event_add,
+CLASSES = (ApexPath, APEX_OT_path_draw, APEX_OT_path_edit, APEX_OT_path_reverse, APEX_OT_path_mark,
+           APEX_OT_path_event_add,
            APEX_OT_path_event_edit, APEX_OT_path_event_delete, APEX_OT_bake_everything, APEX_OT_preview_drive,
            APEX_OT_preview_stop, APEX_PT_path, APEX_PT_path_options)
