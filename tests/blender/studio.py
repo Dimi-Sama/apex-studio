@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 import bpy  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 import apex_studio  # noqa: E402
 from apex_studio.animation import drive, path_tools, pathplan, sync  # noqa: E402
@@ -302,6 +302,52 @@ def _():
     assert mine.hide_viewport and {o.name for o in scene.objects if not o.hide_viewport} == shown
     quiet.append(sync._read_rows(bpy.context, col, 1, 40))
     same(*quiet)
+
+
+@check("a character is seated in a moved, turned or applied car, rigged before or after")
+def _():
+    def select(objs):
+        for obj in bpy.context.selected_objects:
+            obj.select_set(False)
+        for obj in objs:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+
+    def seated(case):
+        scene, col, rig, curve = fresh()
+        turn = Matrix.Translation((10, -20, 0)) @ Matrix.Rotation(math.radians(90), 4, "Z")
+        if case in ("rig", "applied", "applied all", "rebuilt"):
+            rig.matrix_world = turn
+        elif case in ("meshes", "before rig"):
+            if case == "before rig":
+                rigging.remove(col)
+            for obj in vscene.objects(col):
+                if obj.parent is None or obj.parent not in vscene.objects(col):
+                    obj.matrix_world = turn @ obj.matrix_world
+            bpy.context.view_layer.update()
+            if case == "before rig":
+                rigging.build(col, bpy.context)
+        bpy.context.view_layer.update()
+        if case.startswith("applied"):
+            select([rig, *(vscene.objects(col) if case == "applied all" else [])])
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        if case == "rebuilt":
+            rigging.build(col, bpy.context)
+        arm = fixtures.humanoid()
+        binding.assign(bpy.context, col, arm)
+        graph = bpy.context.evaluated_depsgraph_get()
+        shell = max((o for o in vscene.objects(col) if o.type == "MESH"), key=lambda o: o.dimensions.length)
+        centre = sum((shell.evaluated_get(graph).matrix_world @ Vector(c) for c in shell.bound_box), Vector()) / 8
+        pose = arm.evaluated_get(graph)
+        return [pose.matrix_world @ b.head - centre for b in pose.pose.bones], centre
+
+    still, home = seated("untouched")
+    turn = Matrix.Rotation(math.radians(90), 3, "Z")
+    for case in ("rig", "applied", "applied all", "rebuilt", "meshes", "before rig"):
+        got, centre = seated(case)
+        assert (centre - home).length > 15, (case, "the car went back to the origin", centre)
+        worst = max((turn @ a - b).length for a, b in zip(still, got))
+        assert worst < 0.03, (case, round(worst, 3))
 
 
 @check("panels draw and detaching restores")

@@ -142,6 +142,7 @@ def place_car(context, col, position, forward, bank=0.0):
     drive.detach_path(col)
     keys.remove(rig, lambda p: p.startswith('pose.bones["CTRL_Master"]'))
     drive.recentre(context, col)
+    rig = vscene.rig_of(col)
     forward = Vector(forward).normalized()
     side = Vector((0, 0, 1)).cross(forward)  # the car faces -Y with +X to its left
     if side.length < 1e-6:

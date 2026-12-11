@@ -81,11 +81,85 @@ PATH_SETTINGS = ("name", "target", "use_curve_follow", "use_fixed_location", "us
                  "up_axis", "offset", "offset_factor", "influence")
 
 
+def _unapply(context, col):
+    """Apply Transforms on the rig moves its bones, while everything the add-on
+    measured stays where it was. Put that transform back on the object; nothing
+    moves on screen."""
+    rig = vscene.rig_of(col)
+    applied = rig.data.bones["CTRL_Master"].matrix_local.copy()  # identity at rest
+    if all(abs(applied[i][j] - (i == j)) < 1e-4 for i in range(4) for j in range(4)):
+        return False
+    back = applied.inverted()
+    followers = [o for o in col.all_objects if o.parent == rig and o.parent_type == "OBJECT"]
+    context.view_layer.update()
+    world = rig.matrix_world @ applied
+    rig.data.transform(back)
+    for obj in followers:
+        obj.matrix_parent_inverse = back @ obj.matrix_parent_inverse
+    rig.matrix_world = world
+    rig.data.update_tag()
+    context.view_layer.update()
+    return True
+
+
+def offset_of(context, col):
+    """How far the car's meshes were moved or turned away from where they were
+    imported (a matrix), or None. Read from the four wheels, so it also works
+    after Apply Transforms."""
+    from ..driver_studio import cabin
+
+    wheels = vscene.get_data(col).get("wheels", {})
+    if any(k not in wheels for k in WHEEL_KEYS):
+        return None
+    rig = vscene.rig_of(col)
+    context.view_layer.update()
+    now, then = {}, {}
+    for key in WHEEL_KEYS:
+        points = []
+        for obj in vscene.objects(col, wheel=key):
+            if obj.get("apx_role") not in ("tyre", "rim"):
+                continue
+            matrix = cabin._rest_matrix(rig, obj) if rig else obj.matrix_world
+            points.extend(matrix @ Vector(corner) for corner in obj.bound_box)
+        if not points:
+            return None
+        now[key] = Vector([(min(p[i] for p in points) + max(p[i] for p in points)) / 2 for i in range(3)])
+        then[key] = Vector(wheels[key]["center"])
+
+    def frame(c):
+        forward = (c["FL"] + c["FR"] - c["RL"] - c["RR"]).normalized()
+        left = c["FL"] + c["RL"] - c["FR"] - c["RR"]
+        left = (left - forward * left.dot(forward)).normalized()
+        return Matrix((left, forward, left.cross(forward))).transposed(), sum(c.values(), Vector()) / 4
+
+    (turned, centre), (rest, home) = frame(now), frame(then)
+    turn = turned @ rest.transposed()
+    shift = centre - turn @ home
+    if shift.length < 0.3 and turn.to_quaternion().angle < math.radians(4):
+        return None  # as imported, within the accuracy of the wheel centres
+    offset = Matrix.Translation(shift) @ turn.to_4x4()
+    if any((offset @ then[k] - now[k]).length > 0.2 for k in WHEEL_KEYS):
+        return None  # the wheels did not move as one car
+    return offset
+
+
+def settle(context, col):
+    """Bring a car that was moved around back into agreement with its data,
+    without moving anything on screen. Call before measuring it."""
+    if vscene.rig_of(col) is None:
+        return
+    _unapply(context, col)
+    if offset_of(context, col) is not None:
+        build(col, context)  # the meshes were moved without the rig
+
+
 def remove(col):
     """Delete the rig and its drivers, leaving meshes where they were at rest."""
     rig = vscene.rig_of(col)
     if rig is None:
         return None
+    _unapply(bpy.context, col)
+    place = rig.matrix_world.copy()
     action = rig.animation_data.action if rig.animation_data else None
     slot = rig.animation_data.action_slot if action else None
     saved = {k: rig[k] for k in channels.CHANNELS if k in rig}
@@ -108,7 +182,7 @@ def remove(col):
     if action:
         action.use_fake_user = True
     vscene.remove_object(rig)
-    return action, slot, saved, paths
+    return action, slot, saved, paths, place
 
 
 def _driver(owner, path, expression, rig, props=(), bones=(), index=-1):
@@ -360,6 +434,15 @@ def build(col, context, previous=None):
     if errors:
         raise RigError("\n".join(errors))
     previous = remove(col) or previous
+    place = previous[4] if previous else Matrix()
+    moved = offset_of(context, col)
+    if moved is not None:  # rig the meshes where the data expects them, then put the car back
+        back = moved.inverted()
+        for obj in vscene.objects(col):
+            if obj.parent is None:
+                obj.matrix_basis = back @ obj.matrix_basis
+        context.view_layer.update()
+        place = place @ moved
     builder = _Builder(col, context)
     builder.layout()
     # hidden bone carrying the drift channel, between CTRL_Drift and everything under it
@@ -380,7 +463,7 @@ def build(col, context, previous=None):
         rig.id_properties_ui(f"radius_{key}").update(min=0.05, max=2.0, soft_min=0.15, soft_max=0.8,
                                                      subtype="DISTANCE", description=f"Rolling radius of {key}")
     if previous:
-        action, slot, saved, paths = previous
+        action, slot, saved, paths, _place = previous
         for settings in paths:
             con = rig.pose.bones["CTRL_Master"].constraints.new("FOLLOW_PATH")
             for name, value in settings.items():
@@ -407,6 +490,8 @@ def build(col, context, previous=None):
     from ..driver_studio import binding
 
     binding.reattach(context, col)
+    rig.matrix_world = place
+    context.view_layer.update()
     return rig, warnings
 
 def slider_value(rig, name):

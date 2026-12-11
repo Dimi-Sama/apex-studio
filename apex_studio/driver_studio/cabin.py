@@ -25,7 +25,8 @@ def mesh_points(rig, obj):
     co = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
     mesh.vertices.foreach_get("co", co)
     matrix = np.array(_rest_matrix(rig, obj))
-    return co.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3]
+    # rounded so that moving or turning the car cannot change what a ray along an edge hits
+    return np.round(co.reshape(-1, 3) @ matrix[:3, :3].T + matrix[:3, 3], 4)
 
 
 def tree(col, skip_glass=False):

@@ -14,6 +14,7 @@ import numpy as np
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 from ..core import scene as vscene
+from ..rigging import rig as rigging
 from . import cabin, character, solver
 from . import mapping as maps
 
@@ -231,7 +232,9 @@ def _limb_chain(arm, mapping, end):
 
 def assign(context, col, arm, seat="DRIVER", options=None, allow_shared=False, use_corrections=True):
     """Seat `arm`. Returns the binding object; raises ValueError with the reason."""
-    rig = _check(context, col, arm, seat, allow_shared)
+    _check(context, col, arm, seat, allow_shared)
+    rigging.settle(context, col)  # the car may have been moved since it was rigged
+    rig = vscene.rig_of(col)
     opts = {**DEFAULTS, **(options or {})}
     mapping = character.mapping_of(arm)
     body = character.measure(arm, mapping)

@@ -25,6 +25,9 @@
   keys.
 * Fixed: a car that was moved or turned, or had Apply Transforms used on it,
   was driven offset from its path.
+* Fixed: after Apply Transforms, or when a car's parts were moved without its
+  rig, a seated character landed where the car used to be.
+* Fixed: *Create / Rebuild Rig* put a moved car back at the origin.
 * Fixed: the engine shake of the gear stick counted as shifting, so the driver
   kept a hand on it and leaned sideways for the whole drive.\n* Fixed: FH6 cars whose steering wheel sits in the column's file (Civic Type R
   1997 and 2007) had no wheel, so nobody could be seated.
