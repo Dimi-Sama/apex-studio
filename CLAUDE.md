@@ -25,6 +25,7 @@ python3 tools/build_docs.py
 ## Rules
 * Never write to game folders, open `data.acd`, or work around protection.
 * Never commit game assets, renders or audio made from them, or `.blend` files.
+  One exception, chosen by the owner: `docs/media/apex-trailer.gif`.
 * Parsers and solvers stay free of `bpy`. No threads touching `bpy`.
 * Rig drivers must remain Blender "simple expressions".
 * Manual against generated values is resolved in `*_res` (never `max`).

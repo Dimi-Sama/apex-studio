@@ -6,7 +6,12 @@ you own**: import, rig, drive, seat a character, light, style and render.
 > **Status: 0.4.0 is in testing and not released yet.** Developed and tested on
 > Blender 5.3.1 on Linux only. Windows and other Blender versions are untested.
 
-<!-- trailer goes here -->
+![Trailer: a Civic Type R driving through the rain at night, cel-shaded](docs/media/apex-trailer.gif)
+
+<sub>Rendered with Apex Studio in Eevee. The car (Forza Horizon 6), the track (an
+Assetto Corsa mod) and the character (Lynae, Wuthering Waves) belong to their
+owners and are not part of this project. The rain streaks and the acting were
+added by hand for this clip.</sub>
 
 ## What it does
 
