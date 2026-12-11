@@ -9,6 +9,8 @@ from mathutils.geometry import intersect_line_plane
 from ..animation import drive, path_tools, pathplan, sync
 from ..core import scene as vscene
 from ..driver_studio import animate, binding
+from ..world_studio import build as world_build
+from ..world_studio import roadline, roads
 from .ops_garage import ApexOperator
 from .ops_sound import output_folder, rigged_vehicles
 from .ops_vehicle import vehicle
@@ -23,6 +25,8 @@ class ApexPath(bpy.types.PropertyGroup):
                                 description="Metres per second squared")
     standing_start: BoolProperty(name="Standing Start")
     closed: BoolProperty(name="Closed Loop", description="Join the last drawn point to the first")
+    snap_drawn: BoolProperty(name="Snap to Road", default=True,
+                             description="After drawing, lay the path on the imported track's road")
     do_motion: BoolProperty(name="Vehicle Motion", default=True)
     do_interior: BoolProperty(name="Interior (gears, pedals)", default=True)
     do_driver: BoolProperty(name="Driver and Passengers", default=True)
@@ -46,12 +50,17 @@ def _curve(context):
     return curve
 
 
-def _ground_point(context, event, height):
-    """Where the mouse points: on the chosen ground, else on a flat plane."""
+def _ground_point(context, event, height, road=None):
+    """Where the mouse points: on the imported road, else on the chosen ground,
+    else on a flat plane."""
     region, view = context.region, context.region_data
     mouse = (event.mouse_x - region.x, event.mouse_y - region.y)
     origin = view3d_utils.region_2d_to_origin_3d(region, view, mouse)
     direction = view3d_utils.region_2d_to_vector_3d(region, view, mouse)
+    if road is not None:
+        location = road.ray_cast(origin, direction)[0]
+        if location is not None:
+            return location
     ground = context.scene.apex.ground
     if ground is not None:
         inverse = ground.evaluated_get(context.evaluated_depsgraph_get()).matrix_world.inverted()
@@ -83,6 +92,8 @@ class APEX_OT_path_draw(ApexOperator, bpy.types.Operator):
                  @ Vector((0, -1, 0))).normalized()
         self.points.append(master.translation + ahead * 4.0)  # leave the car the way it points
         self.previous = context.scene.apex.path
+        objects = world_build.road_objects(context.scene)
+        self.road = world_build.road_tree(objects) if objects else None
         self.curve = path_tools.new_curve(context, col, self.points)
         context.window_manager.modal_handler_add(self)
         context.workspace.status_text_set("Click: add point   Backspace: undo   Enter/RMB: finish   Esc: cancel")
@@ -98,7 +109,7 @@ class APEX_OT_path_draw(ApexOperator, bpy.types.Operator):
         if event.type == "LEFTMOUSE" and event.value == "PRESS":
             if not inside:
                 return {"PASS_THROUGH"}
-            point = _ground_point(context, event, self.height)
+            point = _ground_point(context, event, self.height, self.road)
             if point is None:
                 self.report({"WARNING"}, "Look down at the ground to place points")
             else:
@@ -113,7 +124,15 @@ class APEX_OT_path_draw(ApexOperator, bpy.types.Operator):
             path_tools.set_points(self.curve, self.points, closed)
             context.scene.apex.path = self.curve
             path_tools.refresh_markers(context, self.curve)
-            self.report({"INFO"}, f"Path of {path_tools.length_of(self.curve):.0f} m")
+            note = ""
+            if self.road is not None and context.scene.apex_path.snap_drawn:
+                try:
+                    roads.snap(context, self.curve, world_build.hits_function(self.road), roadline.Settings(),
+                               start_z=self.height)
+                    note = ", laid on the road"
+                except ValueError as exc:
+                    note = f" (not snapped: {exc})"
+            self.report({"INFO"}, f"Path of {path_tools.length_of(self.curve):.0f} m{note}")
             return {"FINISHED"}
         elif event.type == "ESC":
             context.workspace.status_text_set(None)
@@ -281,19 +300,28 @@ def _seated(context, col):
 
 # ---- the stages of a bake, in dependency order ------------------------------
 
+def _ground(context):
+    """The chosen ground object, else the imported track's road surfaces."""
+    ground = context.scene.apex.ground
+    if ground is None and world_build.root_collection(context.scene) is not None:
+        return roads.road_hits(context)
+    return ground
+
+
 def _stage_motion(context, cols, report):
     scene = context.scene
     s = scene.apex
+    ground = _ground(context)
     last = s.start
     for col in cols:
         curve = _curve_for(context, col)
         if curve is not None:
-            out = path_tools.drive_path(context, col, curve, s.start, settings(scene), ground=s.ground)
+            out = path_tools.drive_path(context, col, curve, s.start, settings(scene), ground=ground)
             report.extend(out["warnings"])
             report.append(f"{col.name}: {out['driven_m']} m in {out['seconds']} s, up to {out['top_kmh']} km/h")
             last = max(last, out["end"])
         else:
-            drive.solve(context, col, s.start, s.end, ground=s.ground, auto_steer=s.auto_steer)
+            drive.solve(context, col, s.start, s.end, ground=ground, auto_steer=s.auto_steer)
             last = max(last, s.end)
     s.end = last
     scene.frame_end = max(scene.frame_end, last)
@@ -531,6 +559,10 @@ class APEX_PT_path(Panel, bpy.types.Panel):
         row = column.row(align=True)
         row.prop(p, "standing_start")
         row.prop(p, "closed")
+        if world_build.root_collection(context.scene) is not None:
+            row = layout.row(align=True)
+            row.prop(p, "snap_drawn")
+            row.operator("apex.road_snap", text="Snap Now", icon="SNAP_ON")
         row = layout.row(align=True)
         row.operator("apex.preview_drive", icon="PLAY")
         row.operator("apex.preview_stop", text="", icon="PAUSE")

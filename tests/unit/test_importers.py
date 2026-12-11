@@ -19,6 +19,12 @@ class AssettoCorsa(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.car = fixtures.ac_car_folder(self.tmp.name)
 
+    def test_the_wheel_node_decides_the_corner_not_the_part_name(self):
+        rubber = kn5.Kn5Material("rubber", "ksTyres", 0, False)
+        for chain, corner in ((["Tyre_RF_off", "WHEEL_LR", "car"], "RL"), (["DISC_RF", "DISC_LF", "car"], "FL"),
+                              (["TYRE_RR", "car"], "RR")):
+            self.assertEqual(importer._classify(chain, rubber)[1], corner, chain)
+
     def test_import_normalises_axes_wheels_and_roles(self):
         asset = importer.load(self.car)
         self.assertEqual(asset.validate(), [])

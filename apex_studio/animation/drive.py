@@ -44,7 +44,16 @@ def _sample(context, rig, frames, ground=None):
         drift.append(rig["drift_angle"])
         wheel_world.append({k: move @ rest[k] for k in WHEEL_KEYS})
     contacts = None
-    if ground is not None:
+    if callable(ground):  # road surfaces: hits(x, y) -> [(z, |normal z|)], several levels
+        contacts = []
+        for points in wheel_world:
+            row = {}
+            for k, p in points.items():
+                # the surface at the wheel's own level, not a bridge above it
+                found = [z for z, up in ground(p.x, p.y) if up > 0.5 and abs(z - p.z + rig[f"radius_{k}"]) < 0.8]
+                row[k] = min(found, key=lambda z: abs(z - p.z + rig[f"radius_{k}"])) if found else None
+            contacts.append(row)
+    elif ground is not None:
         contacts = []
         depsgraph = context.evaluated_depsgraph_get()
         evaluated = ground.evaluated_get(depsgraph)
@@ -61,6 +70,18 @@ def _sample(context, rig, frames, ground=None):
     return samples, hand, intensity, drift, wheel_world, contacts
 
 
+def _along_slope(distances, heights, samples):
+    """Rolling distance measured on the slope, not on its shadow on the ground.
+    Flat motion is returned unchanged."""
+    out = list(distances[:1])
+    for i in range(1, len(distances)):
+        flat = math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1])
+        rise = heights[i] - heights[i - 1]
+        ratio = math.hypot(flat, rise) / flat if flat > 1e-4 and abs(rise) > 1e-5 else 1.0
+        out.append(out[-1] + (distances[i] - distances[i - 1]) * min(ratio, 1.5))
+    return out
+
+
 def solve(context, col, start, end, ground=None, auto_steer=True, **overrides):
     """Compute wheel rotation, steering, weight transfer and engine channels for
     frames [start, end] from however CTRL_Master / CTRL_Drift are animated."""
@@ -75,6 +96,9 @@ def solve(context, col, start, end, ground=None, auto_steer=True, **overrides):
     offsets = {k: (rig.data.bones[f"MCH_Spin_{k}"].head_local.x, rig.data.bones[f"MCH_Spin_{k}"].head_local.y)
                for k in WHEEL_KEYS}
     result = motion.solve(samples, offsets, s, hand, intensity, drift)
+    heights = [sum(p.z for p in points.values()) / len(points) for points in wheel_world]
+    for k in WHEEL_KEYS:
+        result[f"dist_{k}"] = _along_slope(result[f"dist_{k}"], heights, samples)
     if contacts:
         for k in WHEEL_KEYS:
             travel = []

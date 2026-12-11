@@ -1,7 +1,22 @@
-# Implementation status (0.3.1)
+# Implementation status (0.4.0)
 
 States: NOT_STARTED, IN_PROGRESS, IMPLEMENTED (no automated or recorded check),
 TESTED_SYNTHETIC, TESTED_REAL_ASSET, BLOCKED, FAILED.
+
+## Added in 0.4
+| Area | State | Notes |
+|---|---|---|
+| Track browser, layouts, estimate | TESTED_REAL_ASSET | 47 tracks, 108 layouts scanned |
+| Track import, materials, remove | TESTED_REAL_ASSET | seven tracks; looks judged on renders |
+| Modal import: progress and Esc | IMPLEMENTED | the cancel path of the builder is tested, not the key |
+| Large-map options | TESTED_REAL_ASSET | see the test report |
+| Road Snap | TESTED_REAL_ASSET | slopes, banking, stacked expressway |
+| AI line and pit lane | TESTED_REAL_ASSET | 130 lines read, 2 empty ones refused |
+| Spawn points | TESTED_REAL_ASSET | |
+| Sky presets, wet road, lamps | TESTED_SYNTHETIC | presets seen on real tracks |
+| Environment styles | TESTED_REAL_ASSET | |
+| Vehicle lights | TESTED_REAL_ASSET | indicators not checked by eye |
+| Cycles | IMPLEMENTED | one CPU still |
 
 ## Added in 0.3 and 0.3.1
 | Area | State | Notes |

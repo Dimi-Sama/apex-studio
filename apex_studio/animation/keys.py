@@ -59,3 +59,16 @@ def remove(obj, predicate):
                 holder.fcurves.remove(curve)
                 count += 1
     return count
+
+
+def step(owner, path):
+    """Make every key of `path` hold until the next one."""
+    anim = owner.animation_data
+    if anim is None or anim.action is None:
+        return
+    for _holder, curves in all_fcurves(anim.action):
+        for curve in curves:
+            if curve.data_path == path:
+                for point in curve.keyframe_points:
+                    point.interpolation = "CONSTANT"
+                curve.update()

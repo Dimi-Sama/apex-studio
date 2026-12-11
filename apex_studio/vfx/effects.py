@@ -11,7 +11,7 @@ from mathutils import Matrix, Vector
 from ..animation import keys, state, sync
 from ..core import scene as vscene
 from ..core.vehicle import WHEEL_KEYS
-from ..rigging import channels
+from ..rigging import channels, lights
 from . import particles
 
 DEFAULTS = {
@@ -152,12 +152,14 @@ def build_particles(context, col, start, end, rows=None, **overrides):
             here = row["contact"][wheel]
             velocity = (here - rows[max(0, i - 1)]["contact"][wheel]) * fps
             samples.append((row["frame"], tuple(here), tuple(velocity), strengths[wheel][i]))
-        data = particles.spawn(samples, fps, params, cfg["seed"] * 31 + index)
+        floors = []
+        data = particles.spawn(samples, fps, params, cfg["seed"] * 31 + index, floors)
         if not data[0]:
             continue
         obj = particles.build_object(f"APX_particles.{wheel}.{vid}", data, params,
                                      "TOON" if cfg["style"] == "TOON" else "REALISTIC",
-                                     _collection(col), cfg["wind"], cfg["ground"], cfg["volumetric"], cfg["quality"])
+                                     _collection(col),
+                                     cfg["wind"], cfg["ground"], cfg["volumetric"], cfg["quality"], floors)
         obj["apx_vfx"] = "particles"
         obj["apx_wheel_source"] = wheel
         for node in obj.modifiers[0].node_group.nodes:
@@ -166,7 +168,7 @@ def build_particles(context, col, start, end, rows=None, **overrides):
         total += len(data[0])
     if cfg["skid_marks"] and kind == "SMOKE":
         for wheel, values in strengths.items():
-            _skid(col, wheel, rows, values, cfg["ground"])
+            _skid(col, wheel, rows, values, cfg["ground"])  # follows the contact height
     return total
 
 
@@ -189,14 +191,22 @@ def _skid(col, wheel, rows, strengths, ground):
         if direction.length < 0.04:
             continue
         side = Vector((-direction.y, direction.x, 0)).normalized() * (width / 2)
-        z = ground + 0.004
+        # on a banked road the strip tilts with the axle (left minus right wheel)
+        axle = row["contact"][wheel[0] + "L"] - row["contact"][wheel[0] + "R"]
+        if axle.xy.length > 0.1:
+            side.z = side.xy.dot(axle.xy) / axle.xy.length_squared * axle.z
+
+        def edge(centre):
+            height = (max(ground, centre.z) if ground else centre.z) + 0.006
+            return [(centre.x + side.x, centre.y + side.y, height + side.z),
+                    (centre.x - side.x, centre.y - side.y, height - side.z)]
+
         if previous[1] is None:
-            start = previous[0]
-            verts += [(start.x + side.x, start.y + side.y, z), (start.x - side.x, start.y - side.y, z)]
+            verts += edge(previous[0])
             last = len(verts) - 2
         else:
             last = previous[1]
-        verts += [(point.x + side.x, point.y + side.y, z), (point.x - side.x, point.y - side.y, z)]
+        verts += edge(point)
         faces.append((last, last + 1, len(verts) - 1, len(verts) - 2))
         births.append(float(row["frame"]))
         previous = (point.copy(), len(verts) - 2)
@@ -430,49 +440,10 @@ def build_flames(context, col, start=None, end=None, auto=True, length=0.55, rad
 
 # ---- headlight beams ---------------------------------------------------------
 
-def build_headlights(context, col, power=400.0):
-    """Spot lights in front of the headlamps, driven by the light channels."""
-    rig = vscene.rig_of(col)
-    if rig is None:
-        raise ValueError("Create the rig first.")
-    remove(col, "headlight")
-    lamps = [o for o in vscene.objects(col) if o.get("apx_light") in ("head", "high")]
-    context.view_layer.update()
-    points = [vscene.world_points(o) for o in lamps]
-    rest = rig.matrix_world @ rig.pose.bones["MCH_Body"].matrix @ rig.data.bones["MCH_Body"].matrix_local.inverted()
-    data = vscene.get_data(col)
-    lo, hi = data["bounds"]
-    positions = []
-    for side in (1, -1):
-        half = [rest.inverted() @ Vector(v) for cloud in points for v in cloud]
-        half = [v for v in half if v.x * side > 0.2]
-        if half:
-            centre = sum(half, Vector()) / len(half)
-            front = min(v.y for v in half)
-            positions.append(Vector((centre.x, front - 0.03, centre.z)))
-        else:  # no lamp meshes known: estimate from the body size
-            positions.append(Vector((side * hi[0] * 0.65, lo[1] + 0.1, hi[2] * 0.5)))
-    bone = rig.data.bones["MCH_Body"]
-    parent_inverse = (rig.matrix_world @ bone.matrix_local @ Matrix.Translation((0, bone.length, 0))).inverted()
-    for index, position in enumerate(positions):
-        light = bpy.data.lights.new(f"APX_headlight{index}.{col['apx_id']}", "SPOT")
-        light.color = (1.0, 0.94, 0.82)
-        light.spot_size, light.spot_blend, light.shadow_soft_size = 1.0, 0.6, 0.06
-        obj = bpy.data.objects.new(light.name, light)
-        obj["apx_vfx"] = "headlight"
-        _collection(col).objects.link(obj)
-        obj.parent, obj.parent_type, obj.parent_bone = rig, "BONE", bone.name
-        obj.matrix_parent_inverse = parent_inverse
-        obj.location = position
-        obj.rotation_euler = (math.radians(-86), 0.0, 0.0)  # -Z of the lamp points forward, slightly down
-        fcurve = light.driver_add("energy")
-        for var_name, prop in (("a", "lights_head"), ("h", "lights_high")):
-            var = fcurve.driver.variables.new()
-            var.name, var.type = var_name, "SINGLE_PROP"
-            var.targets[0].id = rig
-            var.targets[0].data_path = f'["{prop}"]'
-        fcurve.driver.expression = f"{power:.1f}*max(a,h*2.5)"
-    return len(positions)
+def build_headlights(context, col):
+    """The car's real lights (see rigging.lights). Returns the low beams made."""
+    lights.build(context, col)
+    return sum(1 for o in lights.objects(col) if o["apx_light_key"].startswith("head_"))
 
 
 # ---- brake heat ----------------------------------------------------------------

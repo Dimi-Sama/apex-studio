@@ -38,6 +38,18 @@ CTRL_Master > CTRL_Drift > MCH_Drift
                         CTRL_Wheel_w > MCH_Spin_w (tyre, rim, disc)
 ```
 
+## World Studio
+* `world_studio/{tracks,classify,ai_line,roadline,textures,index}.py` are pure:
+  library scan, categories, AI splines, projection of a path on road hits, and a
+  geometry-free index of every KN5 of a layout (read through `mmap`).
+* `world_studio/{materials,build,lighting,roads,thumbnails}.py` touch `bpy`.
+  `build.build` is a generator so the modal operator can report progress and
+  cancel; everything it makes carries `apx_world`.
+* A path is projected once and stays a normal curve; bank is the point tilt.
+  `curve["apx_unsnapped"]` keeps the drawn points.
+* `rigging/lights.py` holds one rule table for emissive lamps and real lights,
+  so both switch together. Light power is a driver on `apx_power`.
+
 ## Effects
 Emission is sampled once into a point mesh (birth frame, origin, velocity).
 Geometry nodes evaluate each particle from the current frame, which makes

@@ -27,9 +27,10 @@ KINDS = {
 MAX_PARTICLES = 20000
 
 
-def spawn(samples, fps, params, seed):
+def spawn(samples, fps, params, seed, floors=None):
     """`samples`: list of (frame, position, car_velocity, strength 0..1).
-    Returns arrays (birth, origin, velocity, random). Deterministic for a seed."""
+    Returns arrays (birth, origin, velocity, random). Deterministic for a seed.
+    With `floors` (a list to fill) the road height under each particle is kept."""
     rng = random.Random(seed)
     birth, origin, velocity, rand = [], [], [], []
     carry = 0.0
@@ -44,6 +45,8 @@ def spawn(samples, fps, params, seed):
         for n in range(count):
             t = (n + rng.random()) / max(1, count)
             p = [previous[a] + (position[a] - previous[a]) * t for a in range(3)]
+            if floors is not None:
+                floors.append(p[2])
             p = [p[0] + rng.uniform(-0.09, 0.09), p[1] + rng.uniform(-0.09, 0.09), p[2] + rng.uniform(0.0, 0.07)]
             spread, speed = params["spread"], params["speed"]
             v = [rng.uniform(-spread, spread) * 0.7 + car_velocity[0] * 0.12,
@@ -58,7 +61,7 @@ def spawn(samples, fps, params, seed):
     return birth, origin, velocity, rand
 
 
-def _points(name, data):
+def _points(name, data, floors=None):
     birth, origin, velocity, rand = data
     mesh = bpy.data.meshes.new(name)
     n = len(birth)
@@ -71,6 +74,9 @@ def _points(name, data):
         if n:
             key = "vector" if kind == "FLOAT_VECTOR" else "value"
             layer.data.foreach_set(key, np.asarray(values, np.float32).ravel())
+    layer = mesh.attributes.new("apx_floor", "FLOAT", "POINT")
+    if n:
+        layer.data.foreach_set("value", np.asarray(floors if floors is not None else [0.0] * n, np.float32))
     mesh.update()
     return mesh
 
@@ -165,14 +171,17 @@ def node_tree(name, params, material, subdivisions=2, wind=(0.0, 0.0, 0.0), grou
     g.put(place.inputs["Geometry"], delete.outputs[0])
     g.put(place.inputs["Offset"], move)
 
-    # never sink through the ground plane
+    # never sink through the road the particle left (or below the ground setting)
     pos = g.add("GeometryNodeInputPosition").outputs[0]
     sep = g.add("ShaderNodeSeparateXYZ")
     g.put(sep.inputs[0], pos)
     clamped = g.add("ShaderNodeCombineXYZ")
     g.put(clamped.inputs[0], sep.outputs[0])
     g.put(clamped.inputs[1], sep.outputs[1])
-    g.put(clamped.inputs[2], g.math("MAXIMUM", sep.outputs[2], ground + 0.01))
+    floor_height = g.math("ADD", attr("apx_floor"), 0.01)
+    if ground:
+        floor_height = g.math("MAXIMUM", floor_height, ground + 0.01)
+    g.put(clamped.inputs[2], g.math("MAXIMUM", sep.outputs[2], floor_height))
     floor = g.add("GeometryNodeSetPosition")
     g.put(floor.inputs["Geometry"], place.outputs[0])
     g.put(floor.inputs["Position"], clamped.outputs[0])
@@ -333,8 +342,8 @@ def material(name, params, style, volumetric=False):
     return mat
 
 
-def build_object(name, data, params, style, collection, wind, ground, volumetric, quality):
-    mesh = _points(name, data)
+def build_object(name, data, params, style, collection, wind, ground, volumetric, quality, floors=None):
+    mesh = _points(name, data, floors)
     obj = bpy.data.objects.new(name, mesh)
     collection.objects.link(obj)
     mat = material(f"{name}.mat", params, style, volumetric)

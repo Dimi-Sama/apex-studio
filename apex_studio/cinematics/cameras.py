@@ -97,7 +97,9 @@ def create(context, col, preset):
     if mode == "STATIC" and rig is not None:
         context.view_layer.update()
         master = rig.matrix_world @ rig.pose.bones["CTRL_Drift"].head
-        obj.location = Vector(offset) + Vector((master.x, master.y, 0))
+        ground = master.z - (rig.matrix_world @ rig.data.bones["CTRL_Drift"].head_local).z
+        ground += rig.matrix_world.translation.z
+        obj.location = Vector(offset) + Vector((master.x, master.y, ground))
     track = obj.constraints.new("TRACK_TO")
     track.target = aim
     track.track_axis, track.up_axis = "TRACK_NEGATIVE_Z", "UP_Y"

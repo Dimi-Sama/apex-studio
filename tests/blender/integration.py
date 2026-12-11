@@ -276,7 +276,7 @@ def _():
     col = cars["a"]
     assert effects.build_headlights(bpy.context, col) == 2
     assert effects.build_headlights(bpy.context, col) == 2
-    beams = [o for o in col.all_objects if o.get("apx_vfx") == "headlight"]
+    beams = [o for o in col.all_objects if o.get("apx_light_key", "").startswith("head_")]
     assert len(beams) == 2
     rig = vscene.rig_of(col)
     presets.clear_animation(col)

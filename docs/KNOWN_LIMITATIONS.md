@@ -1,4 +1,23 @@
-# Known limitations (0.3.1)
+# Known limitations (0.4.0)
+
+## Tracks and roads
+* Assetto Corsa only. Encrypted (CSP KN5ENC) tracks are refused.
+* CSP extensions, `ext_config.ini`, dynamic objects and track animations are not
+  imported. Materials are an approximation of the game's shaders.
+* Categories are guesses from physics names, shaders and mesh names.
+* An area import keeps any large mesh that reaches into the area, and its edge
+  shows nothing beyond. There is no streaming and no automatic decimation.
+* A full GTA-size map (about 50 M triangles) does not fit comfortably in 32 GB.
+* Driving is kinematic: no collisions with barriers or buildings, no physical
+  suspension, and the car does not leave the ground over crests.
+* Road Snap follows the level it starts on. Where two roads overlap at the same
+  height the result may need *Selected Meshes Only*.
+
+## Lights
+* Spot cones, not a real low-beam pattern: the road just ahead can burn out in
+  dusk scenes. Lower the power under *Corrections*.
+* Positions are estimated when a car has no recognisable lamp mesh.
+* Track lamps are only created on request.
 
 Characters: see [DRIVER_STUDIO.md](DRIVER_STUDIO.md#limits). Mods with scrambled
 geometry are refused.
@@ -10,6 +29,9 @@ geometry are refused.
   through the interface by hand.**
 * **Telemetry has only been tested with synthetic packets.** No game was run.
   The FH6 packet layout comes from a third-party description.
+* The modal track import (Esc, progress bar) and drawing a path onto a road were
+  not exercised in a real window.
+* Cycles was only checked with one CPU still.
 * **Windows** and **Blender 4.5 LTS / 5.0-5.2** are untested. Only Blender 5.3.1
   on Linux has been used.
 

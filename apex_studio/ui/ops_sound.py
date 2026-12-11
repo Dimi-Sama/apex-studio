@@ -6,7 +6,7 @@ from pathlib import Path
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 
-from ..animation import sync
+from ..animation import keys, sync
 from ..core import scene as vscene
 from ..core import upgrade
 from ..rigging import interior, manual
@@ -61,6 +61,7 @@ class APEX_OT_select_gear(ApexOperator, bpy.types.Operator):
         rig["gear"] = float(self.gear)
         rig["override_gear"] = 1.0
         rig.keyframe_insert('["gear"]', frame=context.scene.frame_current)
+        keys.step(rig, '["gear"]')  # a gear is engaged or not: no values in between
         rig.update_tag()
 
 

@@ -49,6 +49,12 @@ class Kn5Node:
     transparent: bool = False
     lod_in: float = 0.0
     lod_out: float = 0.0
+    kind: int = 1                 # 1 dummy, 2 static mesh, 3 skinned mesh
+    vertex_count: int = 0
+    triangle_count: int = 0
+    center: tuple = (0.0, 0.0, 0.0)   # bounding sphere, model space
+    radius: float = 0.0
+    spans: tuple = ()             # (vertex offset, vertex bytes, index offset, index bytes)
 
 
 @dataclass
@@ -57,6 +63,7 @@ class Kn5:
     textures: dict   # name -> bytes
     materials: list
     nodes: list
+    texture_spans: dict = field(default_factory=dict)  # name -> (offset, size)
 
     def path(self, index):
         names = []
@@ -103,7 +110,18 @@ class _R:
         return n
 
 
-def parse(data, geometry=True, keep_textures=True):
+PROTECTION_MARK = b"__AC_SHADERS_PATCH_KN5ENC"
+
+
+def is_protected(data):
+    """True for a KN5 encrypted by Custom Shaders Patch: its visible geometry
+    and textures are decoys. Such files are refused, never decoded."""
+    return PROTECTION_MARK in bytes(data[-64:])
+
+
+def parse(data, geometry=True, keep_textures=True, want=None):
+    """Read a KN5. `geometry=False` indexes it only (counts, bounds, byte spans);
+    `want(node)` decodes just the meshes it accepts. `data` may be an mmap."""
     r = _R(data)
     if bytes(r.raw(6)) != MAGIC:
         raise Kn5Error("not a KN5 file (wrong signature)")
@@ -113,13 +131,15 @@ def parse(data, geometry=True, keep_textures=True):
     if version > 5:
         r.i32()
 
-    textures = {}
+    textures, spans = {}, {}
     for _ in range(r.count(4096)):
         kind = r.i32()
         if kind == 0:
             continue
         name = r.string()
-        blob = r.raw(r.i32())
+        size = r.i32()
+        spans[name] = (r.p, size)
+        blob = r.raw(size)
         textures[name] = bytes(blob) if keep_textures else b""
 
     materials = []
@@ -150,7 +170,7 @@ def parse(data, geometry=True, keep_textures=True):
         children = r.count(100_000)
         active = bool(r.u8())
         world = nodes[parent].matrix if parent >= 0 else identity
-        node = Kn5Node(name, parent, world, active=active)
+        node = Kn5Node(name, parent, world, active=active, kind=kind)
         if kind == 1:
             local = np.array(r.unpack("<16f"), dtype=np.float64).reshape(4, 4)
             node.matrix = local @ world
@@ -165,18 +185,25 @@ def parse(data, geometry=True, keep_textures=True):
                     r.raw(64)
                 stride = 76
             n = r.count(4_000_000)
+            vertex_at = r.p
             vbuf = r.raw(n * stride)
             ni = r.count(24_000_000)
+            index_at = r.p
             ibuf = r.raw(ni * 2)
+            node.vertex_count, node.triangle_count = n, ni // 3
+            node.spans = (vertex_at, n * stride, index_at, ni * 2)
             node.material = r.i32()
             r.i32()  # layer
             node.lod_in, node.lod_out = r.f32(), r.f32()
             renderable = True
             if kind == 2:
-                r.raw(16)  # bounding sphere
+                x, y, z, radius = r.unpack("<4f")
                 renderable = bool(r.u8())
+                centre = np.array((x, y, z, 1.0)) @ world
+                scale = float(np.linalg.norm(world[:3, :3], axis=1).max())
+                node.center, node.radius = tuple(float(v) for v in centre[:3]), radius * scale
             node.renderable = visible and renderable
-            if geometry and n:
+            if geometry and n and (want is None or want(node)):
                 v = np.frombuffer(vbuf, dtype="<f4").reshape(n, stride // 4)
                 pos = v[:, 0:3].astype(np.float64)
                 nrm = v[:, 3:6].astype(np.float64)
@@ -200,4 +227,4 @@ def parse(data, geometry=True, keep_textures=True):
             read_node(index, depth + 1)
 
     read_node(-1, 0)
-    return Kn5(version, textures, materials, nodes)
+    return Kn5(version, textures, materials, nodes, spans)

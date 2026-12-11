@@ -79,6 +79,11 @@ CHANNELS = {
     "lights_hazard": (0.0, 0.0, 1.0, "FACTOR", "Hazard lights"),
     "lights_interior": (0.0, 0.0, 1.0, "FACTOR", "Interior lights"),
     "lights_dash": (0.0, 0.0, 1.0, "FACTOR", "Dashboard lights"),
+    "lights_parking": (0.0, 0.0, 1.0, "FACTOR", "Position lamps (dim tail lamps and daytime lamps)"),
+    "lights_auto_brake": (1.0, 0.0, 1.0, "FACTOR", "1 = brake lamps follow the braking"),
+    "lights_auto_reverse": (1.0, 0.0, 1.0, "FACTOR", "1 = reverse lamps follow reverse gear"),
+    "headlights_auto": (0.0, 0.0, 1.0, "FACTOR", "1 = pop-up headlights rise with the low beam"),
+    "blink_rate": (1.5, 0.2, 5.0, "NONE", "Indicator blinks per second"),
 }
 
 

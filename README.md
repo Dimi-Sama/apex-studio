@@ -1,8 +1,10 @@
 # Apex Studio
 
 A Blender extension that imports cars from games you have installed
-(**Assetto Corsa**, **Forza Horizon 6**), rigs them including gear lever, pedals
-and windows, animates them, adds smoke, flames and sound, and switches between realistic and cel-shaded rendering.
+(**Assetto Corsa**, **Forza Horizon 6**), rigs them including gear lever, pedals,
+windows and lights, imports Assetto Corsa tracks, drives the cars along their
+roads, seats characters, adds smoke, flames and sound, and switches between
+realistic and cel-shaded rendering.
 
 Developed and tested on Blender 5.3.1, Linux
 ([status](docs/IMPLEMENTATION_STATUS.md), [visual tests](docs/VISUAL_TESTS.md)). See
@@ -10,7 +12,7 @@ Developed and tested on Blender 5.3.1, Linux
 
 ## Install
 
-Build (or use) `dist/apex_studio-0.3.1.zip`, then in Blender:
+Build (or use) `dist/apex_studio-0.4.0.zip`, then in Blender:
 **Edit > Preferences > Get Extensions > ⌄ > Install from Disk…**
 
 Open the 3D viewport sidebar (`N`) and pick the **Apex Studio** tab.
@@ -30,7 +32,15 @@ Guides: [user guide](docs/USER_GUIDE.md), [interior rig](docs/INTERIOR_RIG.md),
 [Sound Lab](docs/SOUND_LAB.md), [your own sounds](docs/AUDIO_PROFILES.md),
 [updating a 0.1 scene](docs/MIGRATION_0.2.md),
 [characters](docs/DRIVER_STUDIO.md), [paths and baking](docs/DRIVING_STUDIO.md),
-[manual checklist](docs/MANUAL_CHECKLIST.md).
+[tracks and roads](docs/WORLD_STUDIO.md).
+
+Illustrated tutorial (French): [TUTO_Apex_Studio.md](TUTO_Apex_Studio.md) or the
+offline page `docs/index.html`. Manual test list:
+[MANUAL_TEST_CHECKLIST.md](MANUAL_TEST_CHECKLIST.md). Latest results:
+[test report](docs/TEST_REPORT_0.4.0.md).
+
+The tutorial pictures show game assets, so `docs/images/` is not in git. Rebuild
+them with `tools/screenshots.py` and `tools/doc_images.py`.
 
 ## Develop
 
@@ -39,6 +49,7 @@ python3 -m unittest discover -s tests/unit -t .      # no Blender needed (needs 
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/integration.py
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/real_assets.py
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/interior.py
+blender -b --factory-startup --python-exit-code 1 --python tests/blender/world.py
 uvx ruff check .
 python3 tools/build.py                               # builds and checks the zip
 ```

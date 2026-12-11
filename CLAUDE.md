@@ -14,9 +14,13 @@ blender -b --factory-startup --python-exit-code 1 --python tests/blender/audio_s
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/visual.py -- test_output/visual
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/driver.py
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/studio.py
+blender -b --factory-startup --python-exit-code 1 --python tests/blender/world.py
 uvx ruff check .
 python3 tools/build.py
+python3 tools/build_docs.py
 ```
+`tools/world_demo.py` renders the validation scenes from installed games and
+`tools/screenshots.py` takes the tutorial pictures in a headless `gamescope`.
 
 ## Rules
 * Never write to game folders, open `data.acd`, or work around protection.
@@ -28,6 +32,7 @@ python3 tools/build.py
 * Use relative imports inside `apex_studio` (it runs as `bl_ext.*`).
 * Claim a feature works only with a test or a recorded check.
 * Character files in `test_assets/` are read only and never committed.
+* `docs/images/` shows game assets: never commit or package it.
 * Test installs use a temporary `BLENDER_USER_RESOURCES`; never touch the
   real profile or other add-ons.
 * Do not push or publish without the owner's permission.

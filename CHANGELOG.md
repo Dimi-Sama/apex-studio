@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 - World Studio
+* World Studio: browse Assetto Corsa tracks and layouts (search, favourites,
+  thumbnails), import with modes, areas, texture limits, estimate, progress and
+  cancel into an `Apex World` collection that can be removed on its own.
+* World materials, five sky presets, wet road, a bounded number of real lamps,
+  environment styles.
+* Driving on roads: Road Snap (slopes, banking, bridges, tunnels), AI racing
+  line and pit lane import, spawn points.
+* Real vehicle lights (low, high, position, fog, brake, reverse, indicators)
+  with automatic brake and reverse, keyable switches and per-model corrections.
+* Fixed: *Create / Rebuild Rig* detached the car from its driving path.
+* Fixed: parts named after another corner ("Tyre_RF" under `WHEEL_LR`) were
+  attached to the wrong wheel. About 100 of 597 installed cars had such names.
+* Fixed: tyre smoke and skid marks assumed ground at height 0.
+* Fixed: manual gear keys were interpolated between gears.
+* Fixed: static cameras were placed at height 0 on elevated roads.
+* Fixed: protected tracks (decoy geometry) are detected and refused.
+
 ## 0.3.1
 * Steering: hand-over-hand regrip, fingers close around the rim, grip lowered
   and seat slid further when the wheel is out of reach.

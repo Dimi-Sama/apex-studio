@@ -176,8 +176,10 @@ class APEX_PT_rig(VehiclePanel, bpy.types.Panel):
             lights = layout.box()
             lights.label(text="Lights")
             grid = lights.grid_flow(columns=2, even_columns=True, align=True)
-            for name in sorted(k for k in rig.keys() if k.startswith("lights_")):
-                grid.prop(rig, f'["{name}"]', text=name[7:].replace("_", " ").title(), slider=True)
+            # the automatic switches are in Vehicle Lights, where their names fit
+            for name in sorted(k for k in rig.keys() if k.startswith("lights_") and "_auto_" not in k):
+                label = name[7:].replace("indicator_", "turn ").replace("_", " ").title()
+                grid.prop(rig, f'["{name}"]', text=label, slider=True)
             radii = layout.box()
             radii.label(text="Wheel radius overrides")
             row = radii.row(align=True)

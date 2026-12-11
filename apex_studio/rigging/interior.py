@@ -13,8 +13,8 @@ HINGES = {  # movable key: driver expression and variables
     "pedal_throttle": ("v", [("v", "throttle_res")]),
     "pedal_brake": ("v", [("v", "brake_res")]),
     "pedal_clutch": ("v", [("v", "clutch_res")]),
-    "popup_L": ("v", [("v", "headlights_up")]),
-    "popup_R": ("v", [("v", "headlights_up")]),
+    "popup_L": ("max(v,a*h)", [("v", "headlights_up"), ("a", "headlights_auto"), ("h", "lights_head")]),
+    "popup_R": ("max(v,a*h)", [("v", "headlights_up"), ("a", "headlights_auto"), ("h", "lights_head")]),
 }
 SKIN = "APX_Skin"
 LEVER_LIMIT = 0.12

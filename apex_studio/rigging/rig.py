@@ -23,7 +23,7 @@ from mathutils import Matrix, Vector
 
 from ..core import scene as vscene
 from ..core.vehicle import WHEEL_KEYS
-from . import channels, interior, widgets
+from . import channels, interior, lights, widgets
 
 SUSPENSION_TRAVEL = 0.12
 SLIDER = 0.3
@@ -77,6 +77,10 @@ def geometry(data):
     }
 
 
+PATH_SETTINGS = ("name", "target", "use_curve_follow", "use_fixed_location", "use_curve_radius", "forward_axis",
+                 "up_axis", "offset", "offset_factor", "influence")
+
+
 def remove(col):
     """Delete the rig and its drivers, leaving meshes where they were at rest."""
     rig = vscene.rig_of(col)
@@ -85,6 +89,10 @@ def remove(col):
     action = rig.animation_data.action if rig.animation_data else None
     slot = rig.animation_data.action_slot if action else None
     saved = {k: rig[k] for k in channels.CHANNELS if k in rig}
+    # the car's binding to its driving path lives on a bone that is about to go
+    paths = [{name: getattr(con, name) for name in PATH_SETTINGS}
+             for con in rig.pose.bones["CTRL_Master"].constraints if con.type == "FOLLOW_PATH"
+             ] if "CTRL_Master" in rig.pose.bones else []
     if any(o.get("apx_anchor") for o in col.all_objects):
         col["apx_anchors"] = 1
         interior.remove_anchors(col)
@@ -100,7 +108,7 @@ def remove(col):
     if action:
         action.use_fake_user = True
     vscene.remove_object(rig)
-    return action, slot, saved
+    return action, slot, saved, paths
 
 
 def _driver(owner, path, expression, rig, props=(), bones=(), index=-1):
@@ -342,36 +350,7 @@ class _Builder:
     def lamps(self, rig):
         """Drive each lamp mesh's emission from the light channels."""
         fps = self.context.scene.render.fps / self.context.scene.render.fps_base
-        blink = f"(fmod(frame/{fps:.3f}*1.5,1.0)<0.5)"
-        brake = ("max(max(b,k),sl/{:.2f})".format(SLIDER),
-                 [("b", "brake_res"), ("k", "lights_brake")], [("sl", "CTRL_Braking", "LOC_Z")])
-        rules = {
-            "head": ("max(a,h)", [("a", "lights_head"), ("h", "lights_high")], []),
-            "high": ("h", [("h", "lights_high")], []),
-            "drl": ("max(a,h)", [("a", "lights_drl"), ("h", "lights_head")], []),
-            "tail": (f"max(a*0.25,{brake[0]})", [("a", "lights_head"), *brake[1]], brake[2]),
-            "brake": brake,
-            "reverse": ("max(a,1.0 if g<-0.5 else 0.0)", [("a", "lights_reverse"), ("g", "gear_res")], []),
-            "fog": ("a", [("a", "lights_fog")], []),
-            "indicator_l": (f"max(a,z)*{blink}", [("a", "lights_indicator_l"), ("z", "lights_hazard")], []),
-            "indicator_r": (f"max(a,z)*{blink}", [("a", "lights_indicator_r"), ("z", "lights_hazard")], []),
-            "interior": ("a", [("a", "lights_interior")], []),
-            "dash": ("max(a,h)", [("a", "lights_dash"), ("h", "lights_head")], []),
-        }
-        for obj in vscene.objects(self.col):
-            material = obj.active_material
-            if material is None or "apx_spec" not in material:
-                continue
-            import json
-
-            group = json.loads(material["apx_spec"]).get("light_group", "")
-            if group in rules:
-                expression, props, bones = rules[group]
-                obj["apx_light"] = group
-                _driver(obj, '["apx_lit"]', expression, rig, props=props, bones=bones)
-            elif obj.get("apx_role") == "disc":
-                _driver(obj, '["apx_heat"]', "max(h,a)", rig,
-                        props=[("h", "brake_heat"), ("a", "brake_heat_auto")])
+        lights.drive_lamps(self.col, rig, fps)
 
 
 def build(col, context, previous=None):
@@ -401,7 +380,11 @@ def build(col, context, previous=None):
         rig.id_properties_ui(f"radius_{key}").update(min=0.05, max=2.0, soft_min=0.15, soft_max=0.8,
                                                      subtype="DISTANCE", description=f"Rolling radius of {key}")
     if previous:
-        action, slot, saved = previous
+        action, slot, saved, paths = previous
+        for settings in paths:
+            con = rig.pose.bones["CTRL_Master"].constraints.new("FOLLOW_PATH")
+            for name, value in settings.items():
+                setattr(con, name, value)
         for name, value in saved.items():
             rig[name] = value
         if action:

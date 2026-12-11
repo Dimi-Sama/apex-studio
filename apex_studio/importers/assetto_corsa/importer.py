@@ -55,10 +55,14 @@ def _classify(chain, material):
     if re.search(r"blur", material.name, re.I) and material.blend:
         return "", "", "", "motion-blur overlay"
     wheel, role = "", ""
+    # the WHEEL_xx / SUSP_xx node says which corner a part belongs to; part names are free
+    # text and are sometimes copied from another corner ("Tyre_RF" under WHEEL_LR)
+    owner = next((WHEEL_CODE[m.group(1)] for name in reversed(upper)
+                  if (m := re.match(r"^(?:WHEEL|DISC|SUSP|HUB)_(LF|RF|LR|RR)\d*$", name))), "")
     for name in upper:
         m = re.match(r"^(WHEEL|DISC|SUSP|TYRE|RIM|HUB)_(LF|RF|LR|RR)(\d*)", name)
         if m:
-            wheel = WHEEL_CODE[m.group(2)]
+            wheel = owner or WHEEL_CODE[m.group(2)]
             kind = m.group(1)
             if kind == "DISC":
                 role = "disc"
