@@ -280,6 +280,7 @@ def build(context, track, layout, index, chosen, options, skipped=None):
         else:
             report["instances"] += 1
         obj = bpy.data.objects.new(f"{info.name}.{world_id}", shared)
+        obj.visible_shadow = materials.casts_shadow(material)
         obj.parent = root
         obj.matrix_basis = Matrix([[float(v) for v in row] for row in matrix])
         obj["apx_world"] = world_id

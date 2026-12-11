@@ -189,6 +189,13 @@ def create(world_id, source, images, kind):
     if hasattr(material, "surface_render_method"):
         material.surface_render_method = "BLENDED" if blended else "DITHERED"
     material.use_backface_culling = False
+    # A shadow with holes is redrawn at every sample, 4 to 5 times slower on a
+    # large map. Only cut-outs (fences, foliage) need one; see also casts_shadow.
+    material.use_transparent_shadow = cutout and not blended
+    if material.use_transparent_shadow:
+        material["apx_cutout"] = 1
+    if blended and kind != "glass":
+        material["apx_decal"] = 1
     average = (0.12, 0.12, 0.13) if kind == "asphalt" else (0.1, 0.16, 0.06) if kind in ("vegetation", "terrain") \
         else (0.35, 0.35, 0.36)
     material.diffuse_color = (*average, 0.35 if kind == "glass" else 1.0)
@@ -217,6 +224,18 @@ def set_wet(amount):
             node.outputs[0].default_value = amount
             count += 1
     return count
+
+
+def casts_shadow(material):
+    """Flat blended layers (markings, stains) would shade the road under them."""
+    return material is None or not material.get("apx_decal")
+
+
+def set_cutout_shadows(detailed):
+    """Holes in fence and foliage shadows; not visible at night, and costly."""
+    for material in world_materials():
+        if material.get("apx_cutout"):
+            material.use_transparent_shadow = detailed
 
 
 def set_night(factor):

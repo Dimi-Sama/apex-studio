@@ -14,6 +14,10 @@
   preset, sun and cast shadows, street lamps, headlights, coloured light and
   hard glints on paint and wet road. Cycles and *Arrow* lighting are tinted by
   the sky preset only.
+* Much faster Eevee renders on large tracks: opaque surfaces no longer cast
+  "transparent" shadows, flat blended decals cast none, and cut-out shadows are
+  simplified at night. On one C1 night shot: 7.2 s to 1.8 s per frame (720p,
+  24 samples, RTX 5080), with no visible difference.
 * Fixed: FH6 cars whose steering wheel sits in the column's file (Civic Type R
   1997 and 2007) had no wheel, so nobody could be seated.
 * Fixed: *Create / Rebuild Rig* detached the car from its driving path.

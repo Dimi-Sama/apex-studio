@@ -13,7 +13,7 @@ Run before any change (0.3.1) and again on the final code. No regression.
 | interior | 20 / 20 |
 | driver | 21 / 21 |
 | studio | 11 / 11 |
-| world (new) | 19 / 19 |
+| world (new) | 20 / 20 |
 | real_assets | 13 / 13 as expected (2 protected mods refused) |
 | cars_v02 | 10 / 10 |
 | audio_scenarios | 6 / 6 numeric checks |

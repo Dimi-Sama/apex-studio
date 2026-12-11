@@ -90,6 +90,7 @@ def apply(scene, name, hdri="", ambient=1.0, wet=None):
                                      "shadow_pool": scene.eevee.shadow_pool_size}
         scene.eevee.shadow_pool_size = "1024"  # many lamps overflow the default
     materials.set_night(preset["night"])
+    materials.set_cutout_shadows(preset["night"] <= 0.5)
     materials.set_wet(preset["wet"] if wet is None else wet)
     toon.set_ambience(name)
     scene["apx_light_preset"] = name
@@ -118,6 +119,7 @@ def remove(scene):
     if sky is not None and sky.users == 0:
         bpy.data.worlds.remove(sky)
     materials.set_night(0.0)
+    materials.set_cutout_shadows(True)
     materials.set_wet(0.0)
     toon.set_ambience("")
     if "apx_light_preset" in scene:

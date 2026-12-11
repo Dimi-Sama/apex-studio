@@ -75,6 +75,10 @@ clutch is not recorded (its meaning in the packet is unconfirmed).
 
 ## Rig, style, effects
 * Suspension is visual only. Ground following uses one ray per wheel.
+* In daylight, fence and foliage shadows keep their holes, which makes Eevee
+  redraw shadows at every sample: expect renders several times slower than at
+  night on a large track. A track imported before this change must be imported
+  again to get the faster shadows.
 * *Arrow* toon lighting (and so toon in Cycles) ignores lamps, headlights and
   shadows; only the sky preset tints it. Halftone is screen-space.
 * *Scene Lights* toon thresholds were tuned on the five sky presets; very strong

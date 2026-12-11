@@ -375,6 +375,11 @@ def make_variant(material, style, mode, scene):
                 scale.inputs["Scale"].default_value = strength.default_value * 0.5
             links.new(scale.outputs[0], group.inputs["Emission"])
     links.new(group.outputs[0], out.inputs["Surface"])
+    # the toon mix is always "transparent"; opaque surfaces must not pay for
+    # transparent shadows (they are redrawn at every sample)
+    alpha = group.inputs["Alpha"]
+    see_through = alpha.is_linked or alpha.default_value < 0.999
+    variant.use_transparent_shadow = see_through and material.use_transparent_shadow
     variant["apx_style"] = f"{style}:{mode}"
     return variant
 

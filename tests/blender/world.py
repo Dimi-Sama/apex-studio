@@ -383,6 +383,24 @@ def _():
     assert brightness() < day * 0.75, "the preset tints the light-independent mode"
 
 
+@check("only real cut-outs pay for detailed shadows, and not at night")
+def _():
+    scene, w = fresh()
+    found = materials.world_materials()
+    cutouts = [m for m in found if m.get("apx_cutout")]
+    assert cutouts and all(m.use_transparent_shadow for m in cutouts), [m.name for m in found]
+    assert not any(m.use_transparent_shadow for m in found if not m.get("apx_cutout"))
+    lighting.apply(scene, "NIGHT")
+    assert not any(m.use_transparent_shadow for m in cutouts)
+    lighting.apply(scene, "DAYLIGHT")
+    assert all(m.use_transparent_shadow for m in cutouts)
+    w.style, w.style_target = "ANIME", "ENVIRONMENT"
+    assert bpy.ops.apex.world_style() == {"FINISHED"}
+    styled = [s.material for o in build.world_objects(scene) if o.type == "MESH" for s in o.material_slots
+              if s.material and s.material.get("apx_original")]
+    assert styled and all(m.use_transparent_shadow == bool(m.get("apx_cutout")) for m in styled)
+
+
 @check("bake everything on the road; save and reopen")
 def _():
     scene, w, col, rig = fresh(car=True)
