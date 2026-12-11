@@ -25,6 +25,10 @@ Package: built, validated, installed from the ZIP into an isolated profile,
 A scene made with the 0.3.1 ZIP opens in 0.4.0 with the car at the same place,
 before and after rebuilding its rig.
 
+Path tools were also run in a hidden window with simulated clicks, started from
+the sidebar region: draw a path, mark Accelerate, Brake and Drift parts on it,
+the settings dialog opens, Preview Drive runs.
+
 ## Real tracks
 * Library: 47 tracks, 108 layouts, scanned in 0.04 s.
 * AI lines: 130 read, 2 refused (empty files of a drift mod).
