@@ -76,6 +76,7 @@ uvx ruff check .
 ```
 
 Layout and invariants: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Pull requests go to the `dev` branch: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Your game files
 
