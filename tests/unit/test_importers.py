@@ -13,6 +13,15 @@ from apex_studio.importers.forza_horizon_6.material import snorm_to_unorm
 from tests.unit import fixtures
 
 
+class ForzaParts(unittest.TestCase):
+    def test_a_wheel_kept_in_the_column_file_is_still_the_wheel(self):
+        from apex_studio.importers.forza_horizon_6.importer import _classify
+
+        column = r"scene\interior\dash\steeringcolumn_a.modelbin"
+        self.assertEqual(_classify(column, "", "Interior", "steeringWheel_a_LODS0")[2], "steering_wheel")
+        self.assertEqual(_classify(column, "", "Interior", "steeringColumn_a_LODS0")[2], "")
+
+
 class AssettoCorsa(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

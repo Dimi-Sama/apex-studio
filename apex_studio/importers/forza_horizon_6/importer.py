@@ -330,7 +330,7 @@ def _finer_lod(model, wanted):
     return 0
 
 
-def _classify(path, bone_name, part):
+def _classify(path, bone_name, part, mesh_name=""):
     """(role, wheel_key, movable_key)."""
     leaf = path.replace("\\", "/").lower().split("/")[-1]
     folder = path.replace("\\", "/").lower()
@@ -342,7 +342,8 @@ def _classify(path, bone_name, part):
         return "disc", wheel, ""
     if "controlarm" in leaf:
         return "suspension", WHEEL_CODE.get(suffix, ""), ""
-    if "steeringwheel" in leaf:
+    # some cars keep the wheel's meshes inside the column's file
+    if "steeringwheel" in leaf or ("steeringcolumn" in leaf and "steeringwheel" in mesh_name.lower()):
         return "steering_wheel", "", "steering_wheel"
     mesh_bone = bone_name or ""
     m = re.match(r"boneDoor(LF|RF|LR|RR)$", mesh_bone)
@@ -395,7 +396,7 @@ def _add_model(loader, model, matrix, name, part, role=None, wheel="", weights=N
 
         # the carbin attachment wins: mirrored instances reuse left-side parts
         bone_name = attach_bone if attach_bone.startswith("bone") else (bone.name if bone is not None else "")
-        mrole, mwheel, movable = _classify(name, bone_name, part)
+        mrole, mwheel, movable = _classify(name, bone_name, part, sub.name)
         mrole, mwheel = role or mrole, wheel or mwheel
         slot = model.materials.get(sub.material)
         centre = positions.mean(0)
