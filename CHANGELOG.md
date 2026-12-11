@@ -18,7 +18,15 @@
   "transparent" shadows, flat blended decals cast none, and cut-out shadows are
   simplified at night. On one C1 night shot: 7.2 s to 1.8 s per frame (720p,
   24 samples, RTX 5080), with no visible difference.
-* Fixed: the engine shake of the gear stick counted as shifting, so the driver\n  kept a hand on it and leaned sideways for the whole drive.\n* Fixed: FH6 cars whose steering wheel sits in the column's file (Civic Type R
+* **Continue Path** chains more driving after the end of a path; events stay
+  where they were.
+* Much faster Preview Drive and baking on large tracks (meshes and lights are
+  hidden while the rig is sampled). One 1157 m C1 drive: 160 s to 10 s, same
+  keys.
+* Fixed: a car that was moved or turned, or had Apply Transforms used on it,
+  was driven offset from its path.
+* Fixed: the engine shake of the gear stick counted as shifting, so the driver
+  kept a hand on it and leaned sideways for the whole drive.\n* Fixed: FH6 cars whose steering wheel sits in the column's file (Civic Type R
   1997 and 2007) had no wheel, so nobody could be seated.
 * Fixed: *Create / Rebuild Rig* detached the car from its driving path.
 * Fixed: parts named after another corner ("Tyre_RF" under `WHEEL_LR`) were

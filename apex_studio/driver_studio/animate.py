@@ -160,16 +160,17 @@ def bake_all(context, roots, start, end):
     jobs = [(root, root["apx_char"], _driven(root["apx_char"])) for root in roots]
     pose = [{n: [] for n in names} for _root, _arm, names in jobs]
     body = [[] for _ in jobs]
-    for frame in frames:
-        scene.frame_set(frame)
-        depsgraph = context.evaluated_depsgraph_get()
-        for i, (_root, arm, names) in enumerate(jobs):
-            ev = arm.evaluated_get(depsgraph)
-            body[i].append(ev.matrix_world.decompose())
-            for name in names:
-                bone = ev.pose.bones[name]
-                local = ev.convert_space(pose_bone=bone, matrix=bone.matrix, from_space="POSE", to_space="LOCAL")
-                pose[i][name].append(local.decompose())
+    with vscene.quiet(context):
+        for frame in frames:
+            scene.frame_set(frame)
+            depsgraph = context.evaluated_depsgraph_get()
+            for i, (_root, arm, names) in enumerate(jobs):
+                ev = arm.evaluated_get(depsgraph)
+                body[i].append(ev.matrix_world.decompose())
+                for name in names:
+                    bone = ev.pose.bones[name]
+                    local = ev.convert_space(pose_bone=bone, matrix=bone.matrix, from_space="POSE", to_space="LOCAL")
+                    pose[i][name].append(local.decompose())
     for i, (root, arm, names) in enumerate(jobs):
         _store(context, root, arm, names, frames, body[i], pose[i])
     scene.frame_set(current)

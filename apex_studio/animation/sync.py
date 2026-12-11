@@ -41,6 +41,11 @@ def box_for(col, rig):
 
 
 def sample_rows(context, col, start, end):
+    with vscene.quiet(context):
+        return _read_rows(context, col, start, end)
+
+
+def _read_rows(context, col, start, end):
     """Evaluate the rig frame by frame."""
     scene = context.scene
     rig = vscene.rig_of(col)

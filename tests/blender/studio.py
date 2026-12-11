@@ -10,9 +10,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 import apex_studio  # noqa: E402
-from apex_studio.animation import drive, path_tools, pathplan  # noqa: E402
+from apex_studio.animation import drive, path_tools, pathplan, sync  # noqa: E402
 from apex_studio.core import scene as vscene  # noqa: E402
 from apex_studio.driver_studio import binding  # noqa: E402
 from apex_studio.importers import builder  # noqa: E402
@@ -50,6 +51,18 @@ def position(scene, rig, frame):
     scene.frame_set(frame)
     ev = rig.evaluated_get(bpy.context.evaluated_depsgraph_get())
     return (ev.matrix_world @ ev.pose.bones["CTRL_Master"].matrix).translation.copy()
+
+
+def same(a, b):
+    if isinstance(a, dict):
+        assert a.keys() == b.keys()
+        a, b = list(a.values()), [b[k] for k in a]
+    if isinstance(a, (list, tuple)):
+        assert len(a) == len(b)
+        for x, y in zip(a, b):
+            same(x, y)
+    else:
+        assert abs(a - b) < 1e-5, (a, b)
 
 
 def add(kind, at, **values):
@@ -166,6 +179,129 @@ def _():
         pass
     assert "Vehicle motion FAILED" in scene.apex_path.report, scene.apex_path.report
     assert "Done: nothing" in scene.apex_path.report
+
+
+def drive_to_end(scene, col, rig):
+    """(start, end) of the master bone after a preview along the current path."""
+    assert bpy.ops.apex.preview_drive() == {"FINISHED"}
+    return position(scene, rig, scene.apex.start), position(scene, rig, scene.apex.end)
+
+
+@check("a moved, turned or transform-applied car still follows its path")
+def _():
+    for case in ("moved", "applied"):
+        scene, col, rig, curve = fresh()
+        rig.location, rig.rotation_euler = (10, -20, 0), (0, 0, math.radians(90))
+        bpy.context.view_layer.update()
+        if case == "applied":
+            for obj in bpy.context.selected_objects:
+                obj.select_set(False)
+            for obj in (rig, *vscene.objects(col)):
+                obj.select_set(True)
+            bpy.context.view_layer.objects.active = rig
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        a, b = drive_to_end(scene, col, rig)
+        assert a.length < 0.01, (case, a)
+        assert (b - Vector((14, -100, 0))).length < 0.01, (case, b)
+        body = [o for o in vscene.objects(col) if o.type == "MESH" and o.get("apx_wheel")]
+        scene.frame_set(scene.apex.start)
+        graph = bpy.context.evaluated_depsgraph_get()
+        centre = sum((o.evaluated_get(graph).matrix_world @ Vector(c) for o in body for c in o.bound_box),
+                     Vector()) / (8 * len(body))
+        assert math.hypot(centre.x, centre.y) < 0.6, (case, centre)
+
+
+class Drawing:
+    """The Draw Path operator driven by hand: no window in background mode."""
+
+    def __init__(self, extend):
+        from apex_studio.ui import ops_path
+
+        self.ops = ops_path
+        self.op = type("Op", (), {n: v for n, v in vars(ops_path.APEX_OT_path_draw).items()
+                                  if n in ("invoke", "modal", "_show")})()
+        self.op.extend, self.op.report = extend, lambda *a: None
+        region = type("Region", (), {"x": 0, "y": 0, "width": 100, "height": 100})()
+        nothing = lambda *a: None  # noqa: E731
+        fake = {"area": type("Area", (), {"type": "VIEW_3D"})(), "region": region,
+                "window_manager": type("WM", (), {"modal_handler_add": nothing})(),
+                "workspace": type("WS", (), {"status_text_set": nothing})()}
+
+        class Context:
+            def __getattr__(_self, name):
+                return fake[name] if name in fake else getattr(bpy.context, name)
+
+        self.context = Context()
+        assert self.op.invoke(self.context, None) == {"RUNNING_MODAL"}
+
+    def send(self, kind, point=None):
+        event = type("Event", (), {"type": kind, "value": "PRESS", "mouse_x": 5, "mouse_y": 5})()
+        real, self.ops._ground_point = self.ops._ground_point, lambda *a: Vector(point)
+        try:
+            return self.op.modal(self.context, event)
+        finally:
+            self.ops._ground_point = real
+
+
+@check("continuing a path adds road after the end; events keep their distance")
+def _():
+    scene, col, rig, curve = fresh()
+    add("SPEED", 50, speed=20)
+    before = path_tools.length_of(curve)
+    drawing = Drawing(extend=True)
+    drawing.send("LEFTMOUSE", (40, -120, 0))
+    drawing.send("LEFTMOUSE", (80, -120, 0))
+    assert drawing.send("RET") == {"FINISHED"}
+    assert scene.apex.path == curve and len(curve.data.splines[0].bezier_points) == 6
+    after = path_tools.length_of(curve)
+    assert after > before + 60, (before, after)
+    at = path_tools.events_of(curve)[0]["at"]
+    assert abs(at * after - 0.5 * before) < 0.1, (at * after, before / 2)
+    _a, b = drive_to_end(scene, col, rig)
+    assert (b - Vector((80, -120, 0))).length < 0.01, b
+
+
+@check("Esc and Backspace never remove the path being continued")
+def _():
+    scene, col, rig, curve = fresh()
+    add("STOP", 50)
+    before, events = path_tools.length_of(curve), path_tools.events_of(curve)
+    drawing = Drawing(extend=True)
+    drawing.send("LEFTMOUSE", (40, -120, 0))
+    drawing.send("BACK_SPACE")
+    drawing.send("BACK_SPACE")
+    assert len(curve.data.splines[0].bezier_points) == 4
+    drawing.send("LEFTMOUSE", (40, -120, 0))
+    assert drawing.send("ESC") == {"CANCELLED"}
+    assert len(curve.data.splines[0].bezier_points) == 4
+    assert abs(path_tools.length_of(curve) - before) < 0.01
+    assert path_tools.events_of(curve) == events
+
+
+@check("a new path drawn after moving the car starts where the car is")
+def _():
+    scene, col, rig, curve = fresh()
+    rig.location, rig.rotation_euler = (10, -20, 0), (0, 0, math.radians(90))
+    bpy.context.view_layer.update()
+    drawing = Drawing(extend=False)
+    drawing.send("LEFTMOUSE", (40, -20, 0))
+    assert drawing.send("RET") == {"FINISHED"}
+    a, b = drive_to_end(scene, col, rig)
+    assert (a - Vector((10, -20, 0))).length < 0.01 and (b - Vector((40, -20, 0))).length < 0.01, (a, b)
+
+
+@check("hiding the scene while sampling changes nothing and is undone")
+def _():
+    scene, col, rig, curve = fresh()
+    mine = bpy.data.objects.new("hidden by the user", bpy.data.meshes.new("m"))
+    scene.collection.objects.link(mine)
+    mine.hide_viewport = True
+    shown = {o.name for o in scene.objects if not o.hide_viewport}
+    assert bpy.ops.apex.preview_drive() == {"FINISHED"}
+    quiet = [sync.sample_rows(bpy.context, col, 1, 40)]
+    assert mine.hide_viewport and {o.name for o in scene.objects if not o.hide_viewport} == shown
+    quiet.append(sync._read_rows(bpy.context, col, 1, 40))
+    same(*quiet)
 
 
 @check("panels draw and detaching restores")

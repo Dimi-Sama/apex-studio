@@ -77,6 +77,11 @@ braking into separate `*_auto` channels, so your own keys are never replaced.
 Re-solve after changing the motion. Choose a *Ground* mesh for wheels to follow
 it. *Handbrake* locks the rear wheels.
 
+**Driving Studio:** **Draw Driving Path** starts at the car, **Continue Path**
+adds more driving after its end (events keep their distance). While driving, the
+path decides where the car is; moving or turning the rig and drawing again
+starts the new path from there.
+
 **Path:** create or pick a Bezier curve, set Start/End and easing, **Drive Along
 Path**. Curve tilt banks the car. Drift is independent: key *Drift Angle*.
 

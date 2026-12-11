@@ -236,6 +236,14 @@ arrêt. 5. Liste : clique pour modifier, croix pour supprimer. 6. **Cruise km/h*
 Pour dessiner, regarde d'en haut (`7` du pavé numérique). **Standing Start** part à l'arrêt, **Closed Loop**
 referme la boucle.
 
+**Enchaîner plusieurs tracés :** **Continue Path** reprend à la fin du tracé. Clique la suite puis `Entrée`,
+autant de fois que tu veux. Les événements déjà posés restent au même endroit. Une boucle fermée ne peut pas
+être continuée.
+
+**Déplacer la voiture :** pendant qu'elle roule, c'est le tracé qui décide de sa position. Pour partir
+d'ailleurs, déplace ou tourne la voiture puis **Draw Driving Path** : le nouveau tracé part de là, dans son
+sens. Pour corriger le trajet existant, utilise **Edit Path**.
+
 ## 17. Projeter le trajet sur la route
 
 Avec un circuit importé, **Snap to Road** colle le trajet dessiné : montées, descentes, dévers, ponts et

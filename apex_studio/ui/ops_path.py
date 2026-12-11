@@ -6,7 +6,7 @@ from bpy_extras import view3d_utils
 from mathutils import Vector
 from mathutils.geometry import intersect_line_plane
 
-from ..animation import drive, path_tools, pathplan, sync
+from ..animation import drive, path_extend, path_tools, pathplan, sync
 from ..core import scene as vscene
 from ..driver_studio import animate, binding
 from ..world_studio import build as world_build
@@ -79,25 +79,54 @@ class APEX_OT_path_draw(ApexOperator, bpy.types.Operator):
                       "point, Esc cancels. The path starts at the car")
     needs = "RIG"
 
+    extend: BoolProperty(name="Continue", default=False, options={"SKIP_SAVE"},
+                         description="Add points after the end of the current path")
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.extend:
+            return ("Add more driving after the end of the current path: click new points, Enter to finish. "
+                    "Speed, drift and stop events stay where they are")
+        return cls.bl_description
+
     def invoke(self, context, event):
         if context.area is None or context.area.type != "VIEW_3D":
             self.report({"WARNING"}, "Run this from a 3D viewport")
             return {"CANCELLED"}
         col = vehicle(context)
         rig = vscene.rig_of(col)
-        master = rig.matrix_world @ rig.pose.bones["CTRL_Master"].matrix
-        self.height = master.translation.z
-        self.points = [master.translation.copy()]
-        ahead = (master.to_3x3() @ rig.data.bones["CTRL_Master"].matrix_local.to_3x3().inverted()
-                 @ Vector((0, -1, 0))).normalized()
-        self.points.append(master.translation + ahead * 4.0)  # leave the car the way it points
         self.previous = context.scene.apex.path
         objects = world_build.road_objects(context.scene)
         self.road = world_build.road_tree(objects) if objects else None
-        self.curve = path_tools.new_curve(context, col, self.points)
+        if self.extend:
+            curve = context.scene.apex.path
+            try:
+                self.old = path_extend.begin(curve)
+            except ValueError as exc:
+                self.report({"ERROR"}, str(exc))
+                return {"CANCELLED"}
+            self.curve = curve
+            self.points = list(self.old["points"])
+            self.height = self.points[-1].z
+        else:
+            master = rig.matrix_world @ rig.pose.bones["CTRL_Master"].matrix
+            self.height = master.translation.z
+            ahead = master.to_3x3() @ Vector((0, -1, 0))
+            ahead.z = 0.0
+            self.points = [master.translation.copy()]
+            self.points.append(master.translation + ahead.normalized() * 4.0)  # leave the car the way it points
+            self.curve = path_tools.new_curve(context, col, self.points)
+        self.fixed = len(self.points)
         context.window_manager.modal_handler_add(self)
-        context.workspace.status_text_set("Click: add point   Backspace: undo   Enter/RMB: finish   Esc: cancel")
+        text = "Click: add point   Backspace: remove last   Enter or right click: finish   Esc: cancel"
+        context.workspace.status_text_set(("CONTINUE PATH   " if self.extend else "DRAW PATH   ") + text)
         return {"RUNNING_MODAL"}
+
+    def _show(self, closed):
+        if self.extend:
+            path_extend.show(self.curve, self.old, self.points[self.fixed:])
+        else:
+            path_tools.set_points(self.curve, self.points, closed)
 
     def modal(self, context, event):
         if event.type in {"MIDDLEMOUSE", "WHEELUPMOUSE", "WHEELDOWNMOUSE"} or event.type.startswith("NUMPAD"):
@@ -114,28 +143,35 @@ class APEX_OT_path_draw(ApexOperator, bpy.types.Operator):
                 self.report({"WARNING"}, "Look down at the ground to place points")
             else:
                 self.points.append(point)
-                path_tools.set_points(self.curve, self.points, closed)
+                self._show(closed)
         elif event.type == "BACK_SPACE" and event.value == "PRESS":
-            if len(self.points) > 2:
+            if len(self.points) > (self.fixed if self.extend else 2):
                 self.points.pop()
-                path_tools.set_points(self.curve, self.points, closed)
+                self._show(closed)
         elif event.type in {"RET", "NUMPAD_ENTER", "RIGHTMOUSE"} and event.value == "PRESS":
             context.workspace.status_text_set(None)
-            path_tools.set_points(self.curve, self.points, closed)
+            self._show(closed)
             context.scene.apex.path = self.curve
             path_tools.refresh_markers(context, self.curve)
             note = ""
             if self.road is not None and context.scene.apex_path.snap_drawn:
                 try:
+                    self.curve.pop("apx_unsnapped", None)
+                    start_z = self.old["points"][0].z if self.extend else self.height
                     roads.snap(context, self.curve, world_build.hits_function(self.road), roadline.Settings(),
-                               start_z=self.height)
+                               start_z=start_z)
                     note = ", laid on the road"
                 except ValueError as exc:
                     note = f" (not snapped: {exc})"
+            if self.extend:
+                path_extend.keep_events(context, self.curve, self.old)
             self.report({"INFO"}, f"Path of {path_tools.length_of(self.curve):.0f} m{note}")
             return {"FINISHED"}
         elif event.type == "ESC":
             context.workspace.status_text_set(None)
+            if self.extend:
+                path_extend.restore(context, self.curve, self.old)
+                return {"CANCELLED"}
             data = self.curve.data
             bpy.data.objects.remove(self.curve)
             bpy.data.curves.remove(data)
@@ -285,6 +321,15 @@ class APEX_OT_path_event_delete(ApexOperator, bpy.types.Operator):
         curve = _curve(context)
         path_tools.store_events(curve, [e for e in path_tools.events_of(curve) if e["id"] != self.ident])
         path_tools.refresh_markers(context, curve)
+
+
+def _moved(col, curve):
+    """The car follows a path but its rig object was moved or turned since."""
+    rig = vscene.rig_of(col)
+    if curve is None or rig.pose.bones["CTRL_Master"].constraints.get(drive.PATH_CONSTRAINT) is None:
+        return False
+    world = rig.matrix_world
+    return world.translation.length > 1e-3 or abs(world.to_euler().z) > 1e-3
 
 
 def _curve_for(context, col):
@@ -539,7 +584,16 @@ class APEX_PT_path(Panel, bpy.types.Panel):
         s, p = context.scene.apex, context.scene.apex_path
         column = layout.column(align=True)
         column.scale_y = 1.3
-        column.operator("apex.path_draw", icon="GREASEPENCIL")
+        column.operator("apex.path_draw", icon="GREASEPENCIL").extend = False
+        curve = s.path
+        if curve is not None and curve.type == "CURVE":
+            column.operator("apex.path_draw", text="Continue Path", icon="ADD").extend = True
+        else:
+            layout.label(text="1. Draw   2. Preview Drive   3. Bake", icon="INFO")
+        if _moved(col, curve):
+            box = layout.box()
+            box.label(text="The car was moved off its path.", icon="ERROR")
+            box.label(text="Draw to start from here, or Preview to put it back.")
         layout.prop(s, "path")
         curve = s.path
         row = layout.row(align=True)

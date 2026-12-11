@@ -81,11 +81,12 @@ def _camera_track(context, state):
     if camera is None:
         return None
     current, positions, rights = scene.frame_current, [], []
-    for frame in state.frames:
-        scene.frame_set(frame)
-        matrix = camera.evaluated_get(context.evaluated_depsgraph_get()).matrix_world
-        positions.append(tuple(matrix.translation))
-        rights.append(tuple((matrix.to_3x3() @ Vector((1, 0, 0))).normalized()))
+    with vscene.quiet(context):
+        for frame in state.frames:
+            scene.frame_set(frame)
+            matrix = camera.evaluated_get(context.evaluated_depsgraph_get()).matrix_world
+            positions.append(tuple(matrix.translation))
+            rights.append(tuple((matrix.to_3x3() @ Vector((1, 0, 0))).normalized()))
     scene.frame_set(current)
     return np.array(positions), np.array(rights)
 

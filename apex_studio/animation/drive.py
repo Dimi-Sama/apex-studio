@@ -4,7 +4,7 @@ along Bezier paths and from speed keyframes."""
 import math
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from ..core import scene as vscene
 from ..core.vehicle import WHEEL_KEYS
@@ -26,6 +26,11 @@ def settings_for(rig, col, scene, **overrides):
 
 def _sample(context, rig, frames, ground=None):
     """Evaluate the rig at each frame: body trajectory and input channels."""
+    with vscene.quiet(context, keep=() if ground is None or callable(ground) else (ground,)):
+        return _read_frames(context, rig, frames, ground)
+
+
+def _read_frames(context, rig, frames, ground):
     scene = context.scene
     current = scene.frame_current
     samples, hand, intensity, drift, wheel_world = [], [], [], [], []
@@ -139,6 +144,33 @@ def clear(col):
 
 # ---- paths -----------------------------------------------------------------
 
+def recentre(context, col):
+    """Make the car's own origin the world origin again, so that a path alone
+    decides where it is. Undoes a moved or turned rig object and Apply
+    Transforms, which both offset the car from its path."""
+    rig = vscene.rig_of(col)
+    master = rig.data.bones["CTRL_Master"]
+    applied = master.matrix_local.copy()  # identity unless transforms were applied
+    changed = False
+    if any(abs(applied[i][j] - (i == j)) > 1e-4 for i in range(4) for j in range(4)):
+        back = applied.inverted()
+        followers = [o for o in col.all_objects if o.parent == rig and o.parent_type == "OBJECT"]
+        rig.data.transform(back)
+        for obj in followers:
+            obj.matrix_parent_inverse = back @ obj.matrix_parent_inverse
+        changed = True
+    scale = Matrix.LocRotScale(None, None, rig.matrix_world.to_scale())
+    if rig.parent is not None or any(abs(rig.matrix_world[i][j] - scale[i][j]) > 1e-4
+                                     for i in range(4) for j in range(4)):
+        rig.parent = None
+        rig.matrix_world = scale
+        changed = True
+    if changed:
+        rig.data.update_tag()
+        context.view_layer.update()
+    return changed
+
+
 def curve_length(curve_obj):
     spline = curve_obj.data.splines[0]
     return spline.calc_length() * max(curve_obj.matrix_world.to_scale())
@@ -163,6 +195,7 @@ def attach_path(context, col, curve_obj, start, end, reverse=False, easing="LINE
     if rig is None:
         raise ValueError("Create the rig first.")
     detach_path(col)
+    recentre(context, col)
     master = rig.pose.bones["CTRL_Master"]
     master.location = (0, 0, 0)
     master.rotation_euler = (0, 0, 0)

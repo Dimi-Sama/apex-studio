@@ -6,6 +6,7 @@ Collection  apx_id, apx_vehicle (JSON metadata)
 Object      apx_id, apx_role, apx_wheel, apx_movable
 Rig object  apx_rig = vehicle id
 """
+import contextlib
 import json
 import uuid
 
@@ -124,3 +125,20 @@ def remove_object(obj):
             bpy.data.lights.remove(data)
         elif isinstance(data, bpy.types.Armature):
             bpy.data.armatures.remove(data)
+
+
+@contextlib.contextmanager
+def quiet(context, keep=()):
+    """Hide meshes and lights while stepping through frames to read the rig.
+    A large track makes every frame_set about 30 times slower otherwise."""
+    hidden = [o for o in context.scene.objects
+              if o.type in {"MESH", "LIGHT"} and not o.hide_viewport and o not in keep]
+    for obj in hidden:
+        obj.hide_viewport = True
+    try:
+        yield
+    finally:
+        for obj in hidden:
+            obj.hide_viewport = False
+        if hidden:
+            context.view_layer.update()

@@ -85,18 +85,19 @@ def sample(context, col, start, end):
     names = ("smoke", "wheel_spin", "wheel_spin_front", "drift_angle", "handbrake", "brake", "brake_auto",
              "throttle", "rpm", "rpm_auto", "gear", "gear_auto", "speed", "exhaust_flame")
     resolved = "brake_res" in rig
-    for frame in range(start, end + 1):
-        scene.frame_set(frame)
-        row = {n: float(rig.get(n, 0.0)) for n in names}
-        row["frame"] = frame
-        ev = rig.evaluated_get(context.evaluated_depsgraph_get())
-        row["braking"] = float(ev["brake_res"]) if resolved else max(row["brake"], row["brake_auto"])
-        row["contact"] = {}
-        for k in WHEEL_KEYS:
-            bone = rig.pose.bones[f"MCH_Steer_{k}"]
-            centre = rig.matrix_world @ bone.matrix @ rig.data.bones[bone.name].matrix_local.inverted() @ rest[k]
-            row["contact"][k] = Vector((centre.x, centre.y, centre.z - radius[k]))
-        rows.append(row)
+    with vscene.quiet(context):
+        for frame in range(start, end + 1):
+            scene.frame_set(frame)
+            row = {n: float(rig.get(n, 0.0)) for n in names}
+            row["frame"] = frame
+            ev = rig.evaluated_get(context.evaluated_depsgraph_get())
+            row["braking"] = float(ev["brake_res"]) if resolved else max(row["brake"], row["brake_auto"])
+            row["contact"] = {}
+            for k in WHEEL_KEYS:
+                bone = rig.pose.bones[f"MCH_Steer_{k}"]
+                centre = rig.matrix_world @ bone.matrix @ rig.data.bones[bone.name].matrix_local.inverted() @ rest[k]
+                row["contact"][k] = Vector((centre.x, centre.y, centre.z - radius[k]))
+            rows.append(row)
     scene.frame_set(current)
     return rows
 

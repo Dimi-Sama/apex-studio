@@ -12,7 +12,7 @@ Run before any change (0.3.1) and again on the final code. No regression.
 | integration | 15 / 15 |
 | interior | 20 / 20 |
 | driver | 21 / 21 |
-| studio | 11 / 11 |
+| studio | 16 / 16 |
 | world (new) | 20 / 20 |
 | real_assets | 13 / 13 as expected (2 protected mods refused) |
 | cars_v02 | 10 / 10 |
