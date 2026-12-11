@@ -63,7 +63,8 @@ def shift_spans(times, lever, gears):
     sequential levers rest at the same place before and after)."""
     moving = [False] * len(times)
     for i in range(1, len(times)):
-        if lever and lever[i] and max(abs(a - b) for a, b in zip(lever[i], lever[i - 1])) > 0.004:
+        # a real throw is several times this; the engine shake of the stick is below it
+        if lever and lever[i] and max(abs(a - b) for a, b in zip(lever[i], lever[i - 1])) > 0.02:
             moving[i] = moving[i - 1] = True
     spans = intervals(moving, times)
     spans += [(times[i], times[i]) for i in range(1, len(times)) if gears[i] != gears[i - 1]]

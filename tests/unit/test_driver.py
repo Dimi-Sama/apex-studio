@@ -126,6 +126,15 @@ class SolverTest(unittest.TestCase):
         self.assertLess(ratio, 1.05)
 
 
+class ShakingStick(unittest.TestCase):
+    def test_engine_shake_is_not_a_shift_but_a_throw_is(self):
+        times = [i / 24 for i in range(48)]
+        shake = [(0.0, 0.24 + 0.004 * (-1) ** i) for i in range(48)]
+        self.assertEqual(events.shift_spans(times, shake, [3] * 48), [])
+        throw = [(0.0, 0.24 if i < 24 else -0.24) for i in range(48)]
+        self.assertEqual(len(events.shift_spans(times, throw, [3] * 48)), 1)
+
+
 class EventsTest(unittest.TestCase):
     times = [i / 24 for i in range(96)]
 
