@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 - World Studio (in testing, not released)
+## 0.4.0 - World Studio (2026-12-11)
 * World Studio: browse Assetto Corsa tracks and layouts (search, favourites,
   thumbnails), import with modes, areas, texture limits, estimate, progress and
   cancel into an `Apex World` collection that can be removed on its own.
@@ -34,7 +34,8 @@
   rig, a seated character landed where the car used to be.
 * Fixed: *Create / Rebuild Rig* put a moved car back at the origin.
 * Fixed: the engine shake of the gear stick counted as shifting, so the driver
-  kept a hand on it and leaned sideways for the whole drive.\n* Fixed: FH6 cars whose steering wheel sits in the column's file (Civic Type R
+  kept a hand on it and leaned sideways for the whole drive.
+* Fixed: FH6 cars whose steering wheel sits in the column's file (Civic Type R
   1997 and 2007) had no wheel, so nobody could be seated.
 * Fixed: *Create / Rebuild Rig* detached the car from its driving path.
 * Fixed: parts named after another corner ("Tyre_RF" under `WHEEL_LR`) were

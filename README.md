@@ -3,8 +3,10 @@
 A Blender extension to make car animations with **vehicles and tracks from games
 you own**: import, rig, drive, seat a character, light, style and render.
 
-> **Status: 0.4.0 is in testing and not released yet.** Developed and tested on
-> Blender 5.3.1 on Linux only. Windows and other Blender versions are untested.
+> **Status: 0.4.0.** Download the ZIP from the
+> [latest release](https://github.com/Dimi-Sama/apex-studio/releases/latest).
+> Developed and tested on Blender 5.3.1 on Linux only. Windows and other Blender
+> versions are untested.
 
 ![Trailer: a Civic Type R driving through the rain at night, cel-shaded](docs/media/apex-trailer.gif)
 
