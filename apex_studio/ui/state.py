@@ -9,7 +9,6 @@ from ..core import catalogue, steam
 from ..materials import pbr
 
 PACKAGE = __package__.rsplit(".", 1)[0]
-DEFAULT_LIBRARY = "/mnt/games-ssd/SteamLibrary"
 
 _cache = None
 _status = {}
@@ -44,7 +43,7 @@ def status(game, refresh=False):
     if refresh or game not in _status:
         prefs = preferences()
         override = (prefs.ac_path if game == "AC" else prefs.fh6_path) if prefs else ""
-        extra = [prefs.library_path] if prefs and prefs.library_path else [DEFAULT_LIBRARY]
+        extra = [prefs.library_path] if prefs and prefs.library_path else []
         _status[game] = steam.detect(game, extra, bpy.path.abspath(override) if override else "",
                                      validated=game in cache().get("validated", []))
     return _status[game]

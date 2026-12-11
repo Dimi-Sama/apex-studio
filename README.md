@@ -1,21 +1,40 @@
 # Apex Studio
 
-A Blender extension that imports cars from games you have installed
-(**Assetto Corsa**, **Forza Horizon 6**), rigs them including gear lever, pedals,
-windows and lights, imports Assetto Corsa tracks, drives the cars along their
-roads, seats characters, adds smoke, flames and sound, and switches between
-realistic and cel-shaded rendering.
+A Blender extension to make car animations with **vehicles and tracks from games
+you own**: import, rig, drive, seat a character, light, style and render.
 
-Developed and tested on Blender 5.3.1, Linux
-([status](docs/IMPLEMENTATION_STATUS.md), [visual tests](docs/VISUAL_TESTS.md)). See
-[known limitations](docs/KNOWN_LIMITATIONS.md) before relying on it.
+> **Status: 0.4.0 is in testing and not released yet.** Developed and tested on
+> Blender 5.3.1 on Linux only. Windows and other Blender versions are untested.
+
+<!-- trailer goes here -->
+
+## What it does
+
+| | |
+|---|---|
+| **Cars** | Import from Assetto Corsa and Forza Horizon 6, automatic rig: wheels, suspension, steering wheel, gear lever, pedals, doors, windows, lights |
+| **Tracks** | Import Assetto Corsa tracks, whole or around an area; day, sunset, overcast, night and wet-night presets |
+| **Driving** | Draw a path or use the AI racing line; the car follows slopes, banking, bridges and tunnels; speed, drift, brake and stop events |
+| **Characters** | Seat a Rigify or humanoid character; hands, feet and body follow the car |
+| **Look** | Realistic or cel-shaded (anime, manga, retro) with ink outlines; in Eevee the styles follow sky, lamps and headlights |
+| **Effects and sound** | Tyre smoke, skid marks, exhaust flames, brake heat, engine audio |
+
+## Requirements
+
+* Blender 5.3 or newer.
+* Assetto Corsa and/or Forza Horizon 6 installed. No game content is included.
+* A recent graphics card. Large tracks need a lot of memory: from 3 GB for a
+  circuit road to 15 GB for a big open-world map area.
 
 ## Install
 
-Build (or use) `dist/apex_studio-0.4.0.zip`, then in Blender:
-**Edit > Preferences > Get Extensions > ⌄ > Install from Disk…**
+```sh
+python3 tools/build.py        # writes dist/apex_studio-0.4.0.zip
+```
 
-Open the 3D viewport sidebar (`N`) and pick the **Apex Studio** tab.
+In Blender: **Edit > Preferences > Get Extensions > ⌄ > Install from Disk…**,
+pick the zip, then open the 3D viewport sidebar (`N`), tab **Apex Studio**.
+Steam libraries are found automatically.
 
 ## First car in five steps
 
@@ -25,41 +44,47 @@ Open the 3D viewport sidebar (`N`) and pick the **Apex Studio** tab.
 4. **VFX** > **Generate Tyre Effect**, **Generate Flames**.
 5. **Style Lab** > pick a style > **Apply Style**.
 
-Then **Interior and Gearbox** for the lever, pedals and windows, and
-**Sound Lab** > **Bake Audio**.
+## Documentation
 
-Guides: [user guide](docs/USER_GUIDE.md), [interior rig](docs/INTERIOR_RIG.md),
-[Sound Lab](docs/SOUND_LAB.md), [your own sounds](docs/AUDIO_PROFILES.md),
-[updating a 0.1 scene](docs/MIGRATION_0.2.md),
-[characters](docs/DRIVER_STUDIO.md), [paths and baking](docs/DRIVING_STUDIO.md),
-[tracks and roads](docs/WORLD_STUDIO.md).
+* Illustrated tutorial, in French: [TUTO_Apex_Studio.md](TUTO_Apex_Studio.md).
+  Its pictures show game assets, so they are not in the repository; generate
+  them with `tools/screenshots.py` and `tools/doc_images.py`.
+* [User guide](docs/USER_GUIDE.md) · [tracks and roads](docs/WORLD_STUDIO.md) ·
+  [paths and baking](docs/DRIVING_STUDIO.md) · [characters](docs/DRIVER_STUDIO.md) ·
+  [interior rig](docs/INTERIOR_RIG.md) · [Sound Lab](docs/SOUND_LAB.md) ·
+  [your own sounds](docs/AUDIO_PROFILES.md)
+* [Known limitations](docs/KNOWN_LIMITATIONS.md) · [changelog](CHANGELOG.md) ·
+  [test report](docs/TEST_REPORT_0.4.0.md) ·
+  [manual checklist](MANUAL_TEST_CHECKLIST.md)
 
-Illustrated tutorial (French): [TUTO_Apex_Studio.md](TUTO_Apex_Studio.md) or the
-offline page `docs/index.html`. Manual test list:
-[MANUAL_TEST_CHECKLIST.md](MANUAL_TEST_CHECKLIST.md). Latest results:
-[test report](docs/TEST_REPORT_0.4.0.md).
-
-The tutorial pictures show game assets, so `docs/images/` is not in git. Rebuild
-them with `tools/screenshots.py` and `tools/doc_images.py`.
-
-## Develop
+## Development
 
 ```sh
 python3 -m unittest discover -s tests/unit -t .      # no Blender needed (needs numpy)
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/integration.py
-blender -b --factory-startup --python-exit-code 1 --python tests/blender/real_assets.py
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/interior.py
+blender -b --factory-startup --python-exit-code 1 --python tests/blender/driver.py
+blender -b --factory-startup --python-exit-code 1 --python tests/blender/studio.py
 blender -b --factory-startup --python-exit-code 1 --python tests/blender/world.py
+blender -b --factory-startup --python-exit-code 1 --python tests/blender/real_assets.py  # needs the games
 uvx ruff check .
-python3 tools/build.py                               # builds and checks the zip
 ```
+
+Layout and invariants: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Your game files
 
 Apex Studio reads game files and never writes to them. It does not open
 `data.acd`, break any protection, inject into a game or touch anti-cheat.
-Imported models and textures belong to their owners: do not redistribute them,
-including renders, sound or `.blend` files where the game's terms forbid it.
+Protected or encrypted mods are refused.
 
-Licence: GPL-3.0-or-later. Third-party credits:
+Models, textures, sounds and tracks belong to their owners. Use them within the
+terms of the game or mod they come from, and do not share extracted assets.
+
+This project is not affiliated with or endorsed by Kunos Simulazioni, Playground
+Games, Microsoft or any car manufacturer.
+
+## Licence
+
+[GPL-3.0-or-later](LICENSE). Third-party code is listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

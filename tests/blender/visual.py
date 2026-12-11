@@ -32,7 +32,7 @@ scene = bpy.context.scene
 scene.render.engine = "BLENDER_EEVEE"
 scene.render.resolution_x, scene.render.resolution_y = 960, 540
 scene.eevee.taa_render_samples = 32
-LIBS = ["/mnt/games-ssd/SteamLibrary"]
+LIBS = []
 miata = builder.build(ac.load(Path(steam.detect("AC", LIBS).cars_dir) / "ks_mazda_miata"), bpy.context)
 supra = builder.build(fh.load(Path(steam.detect("FH6", LIBS).cars_dir).parent, "TOY_34_SupraMkIV_95"), bpy.context)
 for col in (miata, supra):

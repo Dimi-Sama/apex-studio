@@ -30,7 +30,7 @@ class APEX_OT_upgrade(ApexOperator, bpy.types.Operator):
 
     def run(self, context):
         prefs = state.preferences()
-        extra = [prefs.library_path] if prefs and prefs.library_path else [state.DEFAULT_LIBRARY]
+        extra = [prefs.library_path] if prefs and prefs.library_path else []
         for line in upgrade.upgrade(context, vehicle(context), extra):
             self.report({"INFO"}, line)
 

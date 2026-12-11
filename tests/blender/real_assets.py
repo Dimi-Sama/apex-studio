@@ -43,7 +43,7 @@ def timed(row, key, func):
 
 apex_studio.register()
 for game, cars in CARS.items():
-    status = steam.detect(game, ["/mnt/games-ssd/SteamLibrary"])
+    status = steam.detect(game)
     if not status.cars_dir:
         print(f"SKIP {game}: {status.state}")
         continue

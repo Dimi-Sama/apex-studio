@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import driver_demo as demo  # noqa: E402
 from apex_studio.animation import keys, sync  # noqa: E402
 from apex_studio.core import scene as vscene  # noqa: E402
+from apex_studio.core import steam  # noqa: E402
 from apex_studio.driver_studio import animate, binding, diagnostics  # noqa: E402
 from apex_studio.importers import builder  # noqa: E402
 from apex_studio.importers.forza_horizon_6 import importer as fh6  # noqa: E402
@@ -26,7 +27,7 @@ from apex_studio.rigging import interior  # noqa: E402
 from apex_studio.rigging import rig as rigging  # noqa: E402
 
 END = demo.END = 144
-FH_MEDIA = Path("/mnt/games-ssd/SteamLibrary/steamapps/common/ForzaHorizon6/media")
+FH_MEDIA = Path(steam.detect("FH6").cars_dir or ".").parent
 rows = []
 
 

@@ -24,9 +24,10 @@ import bpy  # noqa: E402
 import apex_studio  # noqa: E402
 from apex_studio.animation import keys, presets  # noqa: E402
 from apex_studio.core import scene as vscene  # noqa: E402
+from apex_studio.core import steam  # noqa: E402
 
 apex_studio.register()
-AC = Path("/mnt/games-ssd/SteamLibrary/steamapps/common/assettocorsa/content/cars")
+AC = Path(steam.detect("AC").cars_dir or ".")
 
 
 def state():

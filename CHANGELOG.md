@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 - World Studio
+## 0.4.0 - World Studio (in testing, not released)
 * World Studio: browse Assetto Corsa tracks and layouts (search, favourites,
   thumbnails), import with modes, areas, texture limits, estimate, progress and
   cancel into an `Apex World` collection that can be removed on its own.
