@@ -100,9 +100,14 @@ Textures** relinks images from a folder.
 Choose a style and **Apply Style**; **Restore Realistic** switches back without
 re-importing. Originals are never edited.
 
-* *Arrow* lighting works in Eevee and Cycles; rotate `APX_ToonLight`. No cast
-  shadows.
-* *Scene Lights* uses Shader to RGB: **Eevee only**.
+* **Automatic** (default) picks *Scene Lights* in Eevee and *Arrow* in Cycles.
+* *Scene Lights* (**Eevee only**) keeps flat cel colours and multiplies them by
+  the light each surface receives: sky, sun and cast shadows, lamps,
+  headlights, with hard glints. Day, sunset, night and rain need no setting.
+* *Arrow* lighting works in Eevee and Cycles; rotate `APX_ToonLight`. It ignores
+  scene lights and shadows; a World Studio sky preset only tints it.
+* A scene styled with an older version keeps its old materials: apply the style
+  again.
 
 Sliders control reflections, bands, shadows and rim light. Select a part to edit
 its material's thresholds. Outlines: Clean, Arcade, Manga, Heavy Ink; exclude a

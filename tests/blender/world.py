@@ -18,6 +18,7 @@ from apex_studio.core import scene as vscene  # noqa: E402
 from apex_studio.importers import builder  # noqa: E402
 from apex_studio.rigging import lights  # noqa: E402
 from apex_studio.rigging import rig as rigging  # noqa: E402
+from apex_studio.style_lab import toon  # noqa: E402
 from apex_studio.ui import ops_world  # noqa: E402
 from apex_studio.vfx import effects  # noqa: E402
 from apex_studio.world_studio import build, lighting, materials, roadline, roads, tracks  # noqa: E402
@@ -338,6 +339,48 @@ def _():
     w.style = "NIGHT_CINEMATIC"
     assert bpy.ops.apex.world_style() == {"FINISHED"}
     assert scene["apx_light_preset"] == "NIGHT"
+
+
+@check("toon style follows the scene lights: sky preset and a lamp")
+def _():
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=True)
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE"
+    bpy.ops.mesh.primitive_plane_add(size=40)
+    plane = bpy.context.object
+    material = bpy.data.materials.new("ground")
+    material.use_nodes = True
+    plane.data.materials.append(material)
+    camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
+    scene.collection.objects.link(camera)
+    camera.location, camera.data.type, camera.data.ortho_scale = (0, 0, 10), "ORTHO", 1.0
+    scene.camera = camera
+    scene.render.resolution_x = scene.render.resolution_y = 16
+    scene.view_settings.view_transform = "Standard"
+
+    def brightness():
+        scene.render.filepath = str(TEMP / "toon.png")
+        bpy.ops.render.render(write_still=True)
+        image = bpy.data.images.load(scene.render.filepath, check_existing=False)
+        pixels = image.pixels[:]
+        bpy.data.images.remove(image)
+        return sum(pixels[0::4]) / (len(pixels) / 4)
+
+    toon.convert([plane], "ANIME", "AUTO", scene)
+    assert plane.material_slots[0].material["apx_style"] == "ANIME:EEVEE"
+    lighting.apply(scene, "DAYLIGHT")
+    day = brightness()
+    lighting.apply(scene, "NIGHT")
+    night = brightness()
+    lighting._add_lamp(scene, Vector((0, 0, 3)), 900.0, (1.0, 0.8, 0.5))
+    lamp = brightness()
+    assert night < day * 0.5, (day, night)
+    assert lamp > night * 1.5, (night, lamp)
+    toon.convert([plane], "ANIME", "UNIVERSAL", scene)
+    lighting.apply(scene, "DAYLIGHT")
+    day = brightness()
+    lighting.apply(scene, "NIGHT")
+    assert brightness() < day * 0.75, "the preset tints the light-independent mode"
 
 
 @check("bake everything on the road; save and reopen")

@@ -10,6 +10,10 @@
   line and pit lane import, spawn points.
 * Real vehicle lights (low, high, position, fog, brake, reverse, indicators)
   with automatic brake and reverse, keyable switches and per-model corrections.
+* Toon styles follow the real lights in Eevee (new *Automatic* default): sky
+  preset, sun and cast shadows, street lamps, headlights, coloured light and
+  hard glints on paint and wet road. Cycles and *Arrow* lighting are tinted by
+  the sky preset only.
 * Fixed: FH6 cars whose steering wheel sits in the column's file (Civic Type R
   1997 and 2007) had no wheel, so nobody could be seated.
 * Fixed: *Create / Rebuild Rig* detached the car from its driving path.

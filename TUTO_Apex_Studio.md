@@ -90,6 +90,11 @@ Showcase. 2. **Outlines** : épaisseur des contours. 3. **Apply Style** ; **Rest
 
 Les matériaux de tes personnages ne sont pas modifiés. Pour styliser un circuit, voir le chapitre 15.
 
+**Style et lumière :** *Toon Lighting* est sur *Automatic*. Avec Eevee, le style suit les vraies lumières :
+ciel (jour, couchant, couvert, nuit, pluie), soleil et ombres, lampadaires, phares, avec des reflets sur la
+peinture et la route mouillée. Avec Cycles, seule l'ambiance du ciel teinte le style : les lampes sont ignorées.
+Une scène stylisée avec une ancienne version garde ses anciens matériaux : refais **Apply Style**.
+
 ## 7. Rig et transmission
 
 ![Rig](docs/images/p_07_rig.png)

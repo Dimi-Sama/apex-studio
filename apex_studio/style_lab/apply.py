@@ -4,10 +4,11 @@ from ..core import scene as vscene
 from . import outlines, styles, toon
 
 
-def apply(context, col, style, mode="UNIVERSAL", outline="STYLE"):
+def apply(context, col, style, mode="AUTO", outline="STYLE"):
     """`style` is "REALISTIC" or a key of styles.STYLES."""
     scene = context.scene
     vid = col["apx_id"]
+    mode = toon.resolve_mode(mode, scene)
     objs = vscene.objects(col)
     if style == "REALISTIC":
         count = toon.restore(objs)

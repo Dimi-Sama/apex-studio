@@ -75,7 +75,10 @@ clutch is not recorded (its meaning in the packet is unconfirmed).
 
 ## Rig, style, effects
 * Suspension is visual only. Ground following uses one ray per wheel.
-* *Arrow* toon lighting has no cast shadows; halftone is screen-space.
+* *Arrow* toon lighting (and so toon in Cycles) ignores lamps, headlights and
+  shadows; only the sky preset tints it. Halftone is screen-space.
+* *Scene Lights* toon thresholds were tuned on the five sky presets; very strong
+  or very weak custom lighting may need lamp power adjusted.
 * Smoke is not a fluid simulation; skid marks are flat; effects must be
   regenerated after the animation changes. Flames are artistic.
 

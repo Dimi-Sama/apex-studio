@@ -247,9 +247,10 @@ class ApexVehicle(bpy.types.PropertyGroup):
     style: EnumProperty(name="Style", default="REALISTIC",
                         items=[("REALISTIC", "Realistic", "Physically based materials")]
                         + [(k, v["label"], "") for k, v in styles.STYLES.items()])
-    light_mode: EnumProperty(name="Toon Lighting", default="UNIVERSAL", items=[
-        ("UNIVERSAL", "Arrow (Eevee + Cycles)", "Light direction from the APX_ToonLight empty; no cast shadows"),
-        ("EEVEE", "Scene Lights (Eevee only)", "Shader to RGB: reacts to lamps and shadows")])
+    light_mode: EnumProperty(name="Toon Lighting", default="AUTO", items=[
+        ("AUTO", "Automatic", "Scene lights with Eevee, the arrow with Cycles"),
+        ("UNIVERSAL", "Arrow (Eevee + Cycles)", "Ignores scene lights; only the sky preset tints it"),
+        ("EEVEE", "Scene Lights (Eevee only)", "Follows sky, lamps, headlights and shadows, with glints")])
     outline: EnumProperty(name="Outlines", default="STYLE", items=[
         ("STYLE", "Style Default", ""), ("OFF", "Off", ""), ("CLEAN", "Clean", ""), ("ARCADE", "Arcade", ""),
         ("MANGA", "Manga", ""), ("HEAVY", "Heavy Ink", "")])

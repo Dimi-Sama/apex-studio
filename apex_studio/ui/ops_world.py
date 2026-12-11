@@ -611,7 +611,7 @@ def _style_world(context, style, outline):
         count = toon.restore(objects)
         outlines.apply(ident, objects, "OFF")
     else:
-        count = toon.convert(objects, style, "UNIVERSAL", context.scene)
+        count = toon.convert(objects, style, "AUTO", context.scene)
         outlines.apply(ident, objects, styles.STYLES[style]["outline"] if outline else "OFF")
     build.root_collection(context.scene)["apx_style"] = style
     style_apply._view_transform(context.scene)

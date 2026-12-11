@@ -8,6 +8,7 @@ import math
 import bpy
 from mathutils import Vector
 
+from ..style_lab import toon
 from . import build, materials
 
 SKY = "APX_Sky"
@@ -90,6 +91,7 @@ def apply(scene, name, hdri="", ambient=1.0, wet=None):
         scene.eevee.shadow_pool_size = "1024"  # many lamps overflow the default
     materials.set_night(preset["night"])
     materials.set_wet(preset["wet"] if wet is None else wet)
+    toon.set_ambience(name)
     scene["apx_light_preset"] = name
 
 
@@ -117,6 +119,9 @@ def remove(scene):
         bpy.data.worlds.remove(sky)
     materials.set_night(0.0)
     materials.set_wet(0.0)
+    toon.set_ambience("")
+    if "apx_light_preset" in scene:
+        del scene["apx_light_preset"]
 
 
 def _add_lamp(scene, position, power, colour, radius=0.25):

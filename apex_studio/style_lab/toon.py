@@ -6,9 +6,13 @@ whose surface goes through the toon node group, so textures, UVs, liveries,
 paint colour and lamp drivers carry over.
 
 Two lighting modes:
-  EEVEE      Shader to RGB: reacts to scene lights and shadows (Eevee only)
-  UNIVERSAL  analytic N.L from the APX_ToonLight empty: Eevee and Cycles,
-             no cast shadows
+  EEVEE      cel colours multiplied by the light the surface really gets
+             (Shader to RGB): sky, sun, lamps, headlights, shadows and glints,
+             so any weather works (Eevee only)
+  UNIVERSAL  no scene lights: Eevee and Cycles; only the ambience of the
+             chosen sky preset tints it
+
+In both, the cel shading itself is analytic N.L from the APX_ToonLight empty.
 """
 import json
 
@@ -17,7 +21,11 @@ import bpy
 from ..materials.pbr import _Tree
 from . import styles
 
-VERSION = 2
+VERSION = 3
+AMBIENCE_GROUP = "APX_ToonAmbience"
+# tint of the Universal mode under each sky preset
+AMBIENCE = {"DAYLIGHT": (1.0, 1.0, 1.0), "SUNSET": (1.0, 0.72, 0.55), "OVERCAST": (0.78, 0.8, 0.86),
+            "NIGHT": (0.2, 0.26, 0.45), "NIGHT_RAIN": (0.16, 0.21, 0.34)}
 LIGHT_OBJECT = "APX_ToonLight"
 
 COLOR_INPUTS = ("Shadow Tint", "Deep Tint", "Highlight Color", "Rim Color")
@@ -59,6 +67,34 @@ def _light_group(scene):
     return group
 
 
+def resolve_mode(mode, scene):
+    """"AUTO" follows the scene lights whenever the renderer can."""
+    if mode != "AUTO":
+        return mode
+    return "EEVEE" if scene.render.engine.startswith("BLENDER_EEVEE") else "UNIVERSAL"
+
+
+def set_ambience(preset=""):
+    """Tint every Universal toon material for a sky preset; "" is neutral."""
+    group = bpy.data.node_groups.get(AMBIENCE_GROUP)
+    if group is not None:
+        colour = AMBIENCE.get(preset, (1.0, 1.0, 1.0))
+        group.nodes["APX_Tint"].outputs[0].default_value = (*colour, 1.0)
+
+
+def _ambience_group(scene):
+    group = bpy.data.node_groups.get(AMBIENCE_GROUP)
+    if group is None:
+        group = bpy.data.node_groups.new(AMBIENCE_GROUP, "ShaderNodeTree")
+        group.interface.new_socket("Tint", in_out="OUTPUT", socket_type="NodeSocketColor")
+        out = group.nodes.new("NodeGroupOutput")
+        tint = group.nodes.new("ShaderNodeRGB")
+        tint.name = "APX_Tint"
+        group.links.new(tint.outputs[0], out.inputs[0])
+        set_ambience(scene.get("apx_light_preset", ""))
+    return group
+
+
 class _Group(_Tree):
     def __init__(self, tree):
         self.tree = tree
@@ -89,6 +125,49 @@ class _Group(_Tree):
         d = self.math("ABSOLUTE", self.math("SUBTRACT", value, position))
         return self.math("SUBTRACT", 1.0, self.step(d, width, softness), clamp=True)
 
+    def cel(self, value, threshold):
+        return self.step(value, self.value(threshold), self.value(threshold * 0.18))
+
+    def luminance(self, colour):
+        node = self.add("ShaderNodeRGBToBW")
+        self.link(colour, node.inputs[0])
+        return node.outputs[0]
+
+    def received(self, shader):
+        node = self.add("ShaderNodeShaderToRGB")
+        self.link(shader.outputs[0], node.inputs[0])
+        return node.outputs[0]
+
+    def scene_light(self, colour, roughness, glint):
+        """Cel colour under the real lights: three flat levels, their tint, hard glints."""
+        diffuse = self.add("ShaderNodeBsdfDiffuse")
+        diffuse.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        light = self.received(diffuse)
+        energy = self.luminance(light)
+        level = self.math("ADD", 0.11, self.math("MULTIPLY", self.cel(energy, 0.06), 0.17))
+        level = self.math("ADD", level, self.math("MULTIPLY", self.cel(energy, 0.24), 0.26))
+        level = self.math("ADD", level, self.math("MULTIPLY", self.cel(energy, 0.62), 0.46))
+        # coloured light keeps its colour, more so in the dark
+        hue = self.vec("SCALE", light, scale=self.math("DIVIDE", 1.0, self.math("MAXIMUM", energy, 0.001)))
+        hue = self.vec("MINIMUM", self.vec("MAXIMUM", hue, (0.5, 0.5, 0.5)), (1.8, 1.8, 1.8))
+        strength = self.math("SUBTRACT", 0.8, self.math("MULTIPLY", self.cel(energy, 0.62), 0.55))
+        tint = self.mix(strength, (1.0, 1.0, 1.0, 1.0), hue)
+        lit = self.vec("SCALE", self.vec("MULTIPLY", colour, tint), scale=level)
+        # glints: what the glossy surface sees beyond the diffuse light around it
+        gloss = self.add("ShaderNodeBsdfGlossy")
+        rough = self.math("MINIMUM", self.math("MAXIMUM", roughness, 0.12), 1.0)
+        self.link(rough, gloss.inputs["Roughness"])
+        seen = self.received(gloss)
+        bright = self.luminance(seen)
+        spill = self.math("SUBTRACT", bright, self.math("MULTIPLY", energy, 1.25))
+        amount = self.math("ADD", self.math("MULTIPLY", self.cel(spill, 0.07), 0.3),
+                           self.math("MULTIPLY", self.cel(spill, 0.7), 0.55))
+        amount = self.math("MULTIPLY", amount, glint)
+        amount = self.math("MULTIPLY", amount, self.math("SUBTRACT", 1.0, self.math("MULTIPLY", rough, 0.7)))
+        shine = self.vec("SCALE", seen, scale=self.math("DIVIDE", 1.0, self.math("MAXIMUM", bright, 0.001)))
+        shine = self.vec("MINIMUM", shine, (1.5, 1.5, 1.5))
+        return self.vec("ADD", lit, self.vec("SCALE", shine, scale=amount))
+
 
 def group_for(mode, scene):
     name = f"APX_Toon_{mode}_v{VERSION}"
@@ -105,6 +184,7 @@ def group_for(mode, scene):
     inp("Base Color", "NodeSocketColor", (0.5, 0.5, 0.5, 1.0))
     inp("Alpha", "NodeSocketFloat", 1.0)
     inp("Emission", "NodeSocketColor", (0.0, 0.0, 0.0, 1.0))
+    inp("Roughness", "NodeSocketFloat", 0.5)
     for label, default in styles.BASE.items():
         if label in COLOR_INPUTS:
             inp(label, "NodeSocketColor", (*default, 1.0))
@@ -120,19 +200,10 @@ def group_for(mode, scene):
     soft = g.math("ADD", g.math("MULTIPLY", g.math("SUBTRACT", 1.0, I["Hardness"], clamp=True), 0.22), 0.004)
 
     # ---- how lit is this point (0..1)
-    if mode == "EEVEE":
-        diffuse = g.add("ShaderNodeBsdfDiffuse")
-        to_rgb = g.add("ShaderNodeShaderToRGB")
-        g.link(diffuse.outputs[0], to_rgb.inputs[0])
-        bw = g.add("ShaderNodeRGBToBW")
-        g.link(to_rgb.outputs[0], bw.inputs[0])
-        lit = g.math("POWER", g.math("MULTIPLY", bw.outputs[0], 0.55, clamp=True), 0.6)
-        direction = g.add("ShaderNodeGroup", node_tree=_light_group(scene)).outputs[0]
-    else:
-        direction = g.add("ShaderNodeGroup", node_tree=_light_group(scene)).outputs[0]
-        ndl = g.vec("DOT_PRODUCT", normal, direction)
-        lit = g.math("MULTIPLY_ADD", ndl, 0.5, clamp=True)
-        lit.node.inputs[2].default_value = 0.5
+    direction = g.add("ShaderNodeGroup", node_tree=_light_group(scene)).outputs[0]
+    ndl = g.vec("DOT_PRODUCT", normal, direction)
+    lit = g.math("MULTIPLY_ADD", ndl, 0.5, clamp=True)
+    lit.node.inputs[2].default_value = 0.5
     lit = g.math("ADD", lit, I["Ambient"], clamp=True)
 
     # saturate around luminance so red stays darker than white when desaturated
@@ -210,6 +281,11 @@ def group_for(mode, scene):
     dots = g.math("MULTIPLY", dots, I["Halftone"], clamp=True)
     colour = g.mix(dots, colour, g.mix(1.0, colour, (0.25, 0.22, 0.3), "MULTIPLY"))
 
+    if mode == "EEVEE":
+        colour = g.scene_light(colour, I["Roughness"], I["Glint"])
+    else:
+        ambience = g.add("ShaderNodeGroup", node_tree=_ambience_group(scene)).outputs[0]
+        colour = g.vec("MULTIPLY", colour, ambience)
     colour = g.vec("ADD", colour, I["Emission"])
     emission = g.add("ShaderNodeEmission")
     g.link(colour, emission.inputs["Color"])
@@ -279,6 +355,7 @@ def make_variant(material, style, mode, scene):
     else:
         carry("Base Color", "Base Color", True)
         carry("Alpha", "Alpha", False)
+        carry("Roughness", "Roughness", False)
         strength = bsdf.inputs["Emission Strength"]
         if strength.is_linked or strength.default_value > 0:
             scale = nodes.new("ShaderNodeVectorMath")
@@ -304,6 +381,7 @@ def make_variant(material, style, mode, scene):
 
 def convert(objects, style, mode, scene):
     """Swap every material on `objects` for its toon variant. Returns count."""
+    mode = resolve_mode(mode, scene)
     cache, count = {}, 0
     stale = set()
     for obj in objects:

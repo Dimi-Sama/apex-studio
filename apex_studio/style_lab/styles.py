@@ -8,6 +8,7 @@ BASE = {
     "Reflection": 0.8, "Band Position": 0.22, "Band Width": 0.10, "Band Sharpness": 0.9,
     "Secondary Band": 0.5, "Horizon Contrast": 0.5, "Metal Gradient": 0.0, "Spec Dot": 0.8,
     "Rim": 0.35, "Rim Color": (0.75, 0.85, 1.0), "Glass Streaks": 0.0, "Halftone": 0.0, "AO": 0.35,
+    "Glint": 0.9,  # reflections of real lights (Scene Lights mode)
 }
 
 STYLES = {
@@ -44,23 +45,23 @@ CLASSES = {
                "Secondary Band": 1.0, "Brightness": 1.1},
     "metal": {"Metal Gradient": 0.6, "Reflection": 0.7},
     "rim": {"Metal Gradient": 0.75, "Reflection": 0.8, "Rim": 0.15},
-    "glass": {"Reflection": 0.6, "Glass Streaks": 0.8, "Halftone": 0.0, "AO": 0.0},
-    "glass_tint": {"Reflection": 0.7, "Glass Streaks": 0.8, "Halftone": 0.0, "AO": 0.0},
-    "lens": {"Reflection": 0.5, "Glass Streaks": 1.0, "Halftone": 0.0, "Brightness": 1.1},
-    "rubber": {"Reflection": 0.0, "Spec Dot": 0.0, "Rim": 0.12, "Deep Threshold": -1.0},
-    "tyre": {"Reflection": 0.0, "Spec Dot": 0.0, "Rim": 0.2, "Deep Threshold": -1.0},
-    "plastic": {"Reflection": 0.12, "Spec Dot": 0.25},
-    "carbon": {"Reflection": 0.45, "Secondary Band": 0.2, "Saturation": 0.9},
-    "leather": {"Reflection": 0.05, "Spec Dot": 0.2, "Rim": 0.1},
-    "fabric": {"Reflection": 0.0, "Spec Dot": 0.0, "Rim": 0.05},
-    "interior": {"Reflection": 0.05, "Spec Dot": 0.1, "Rim": 0.08},
+    "glass": {"Glint": 0.3, "Reflection": 0.6, "Glass Streaks": 0.8, "Halftone": 0.0, "AO": 0.0},
+    "glass_tint": {"Glint": 0.3, "Reflection": 0.7, "Glass Streaks": 0.8, "Halftone": 0.0, "AO": 0.0},
+    "lens": {"Glint": 0.8, "Reflection": 0.5, "Glass Streaks": 1.0, "Halftone": 0.0, "Brightness": 1.1},
+    "rubber": {"Glint": 0.05, "Reflection": 0.0, "Spec Dot": 0.0, "Rim": 0.12, "Deep Threshold": -1.0},
+    "tyre": {"Glint": 0.05, "Reflection": 0.0, "Spec Dot": 0.0, "Rim": 0.2, "Deep Threshold": -1.0},
+    "plastic": {"Glint": 0.4, "Reflection": 0.12, "Spec Dot": 0.25},
+    "carbon": {"Glint": 0.5, "Reflection": 0.45, "Secondary Band": 0.2, "Saturation": 0.9},
+    "leather": {"Glint": 0.15, "Reflection": 0.05, "Spec Dot": 0.2, "Rim": 0.1},
+    "fabric": {"Glint": 0.05, "Reflection": 0.0, "Spec Dot": 0.0, "Rim": 0.05},
+    "interior": {"Glint": 0.15, "Reflection": 0.05, "Spec Dot": 0.1, "Rim": 0.08},
     "display": {"Reflection": 0.2},
     "emissive": {"Reflection": 0.3, "Brightness": 1.2, "Halftone": 0.0},
     "disc": {"Metal Gradient": 0.5, "Reflection": 0.3},
     "caliper": {"Reflection": 0.35},
     "mirror": {"Metal Gradient": 1.0, "Reflection": 1.5, "Horizon Contrast": 1.0},
-    "black": {"Reflection": 0.0, "Spec Dot": 0.0, "Rim": 0.0, "AO": 0.0},
-    "generic": {"Reflection": 0.2, "Spec Dot": 0.3},
+    "black": {"Glint": 0.05, "Reflection": 0.0, "Spec Dot": 0.0, "Rim": 0.0, "AO": 0.0},
+    "generic": {"Glint": 0.55, "Reflection": 0.2, "Spec Dot": 0.3},
 }
 
 OUTLINES = {
